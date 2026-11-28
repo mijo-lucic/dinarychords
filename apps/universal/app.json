@@ -3,7 +3,7 @@
     "name": "DinaricChords",
     "slug": "dinaric-chords",
     "platforms": ["web"],
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "plugins": ["expo-router"],
     "web": {
       "bundler": "metro",

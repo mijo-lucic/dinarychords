@@ -1,0 +1,44 @@
+import Moon from 'lucide-react-native/icons/moon';
+import Sun from 'lucide-react-native/icons/sun';
+import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
+import { Pressable } from 'react-native';
+
+import { defaultTheme, themeColors, type Theme } from './theme';
+import { applyTheme, initializeTheme } from './theme-preference';
+
+const ThemeContext = createContext<{ theme: Theme; toggleTheme: () => void } | null>(null);
+
+export function ThemeProvider({ children }: PropsWithChildren) {
+  const [theme, setTheme] = useState(defaultTheme);
+
+  useEffect(() => {
+    setTheme(initializeTheme());
+  }, []);
+
+  function toggleTheme() {
+    const nextTheme = theme === 'light' ? 'dark' : 'light';
+    applyTheme(nextTheme);
+    setTheme(nextTheme);
+  }
+
+  return <ThemeContext.Provider value={{ theme, toggleTheme }}>{children}</ThemeContext.Provider>;
+}
+
+export function ThemeToggle() {
+  const context = useContext(ThemeContext);
+  if (!context) throw new Error('ThemeToggle requires ThemeProvider.');
+
+  const isLight = context.theme === 'light';
+  const Icon = isLight ? Moon : Sun;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={isLight ? 'Tamna tema' : 'Svijetla tema'}
+      onPress={context.toggleTheme}
+      className="h-11 w-11 items-center justify-center rounded-md border border-edge bg-panel active:bg-accent-panel web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:border-accent"
+    >
+      <Icon aria-hidden color={themeColors[context.theme].accent} size={20} />
+    </Pressable>
+  );
+}

@@ -1,0 +1,20 @@
+{
+  "light": {
+    "canvas": "#F6F3EA",
+    "panel": "#FFFCF7",
+    "edge": "#918578",
+    "ink": "#111923",
+    "muted": "#4D5A65",
+    "accent": "#8B4A12",
+    "accent-panel": "#F9E8D2"
+  },
+  "dark": {
+    "canvas": "#111923",
+    "panel": "#192430",
+    "edge": "#344451",
+    "ink": "#F6F3EA",
+    "muted": "#B5C0CC",
+    "accent": "#FFC681",
+    "accent-panel": "#362F2A"
+  }
+}

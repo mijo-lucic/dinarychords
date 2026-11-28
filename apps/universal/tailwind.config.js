@@ -1,17 +1,20 @@
+const themeColors = require('./src/components/theme-colors.json');
+
+function colorVariables(palette) {
+  return Object.fromEntries(Object.entries(palette).map(([name, color]) => [`--theme-${name}`, color]));
+}
+
 module.exports = {
   content: ['./src/**/*.{ts,tsx}'],
+  darkMode: 'class',
   presets: [require('nativewind/preset')],
   theme: {
     extend: {
-      colors: {
-        canvas: '#111923',
-        panel: '#192430',
-        edge: '#344451',
-        ink: '#F6F3EA',
-        muted: '#B5C0CC',
-        accent: '#FFC681',
-        'accent-panel': '#362F2A',
-      },
+      colors: Object.fromEntries(Object.keys(themeColors.light).map((name) => [name, `var(--theme-${name})`])),
     },
   },
+  plugins: [({ addBase }) => addBase({
+    ':root': { ...colorVariables(themeColors.light), colorScheme: 'light' },
+    '.dark:root': { ...colorVariables(themeColors.dark), colorScheme: 'dark' },
+  })],
 };
