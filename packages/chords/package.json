@@ -1,0 +1,9 @@
+{
+  "name": "@dinaric-chords/chords",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "test": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test"
+  }
+}

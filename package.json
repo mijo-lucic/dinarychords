@@ -1,0 +1,14 @@
+{
+  "name": "dinaric-chords",
+  "private": true,
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "packageManager": "pnpm@10.34.9",
+  "scripts": {
+    "web": "pnpm --filter @dinaric-chords/universal web",
+    "build:web": "pnpm --filter @dinaric-chords/universal build:web",
+    "typecheck": "pnpm --filter @dinaric-chords/universal typecheck",
+    "test": "pnpm --filter @dinaric-chords/chords test"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "DinaricChords",
+    "slug": "dinaric-chords",
+    "platforms": ["web"],
+    "userInterfaceStyle": "dark",
+    "plugins": ["expo-router"],
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    }
+  }
+}
