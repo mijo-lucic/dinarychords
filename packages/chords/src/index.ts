@@ -26,7 +26,7 @@ function parseLine(line: string): ChordLine {
   return segments;
 }
 
-export function parseChordPro(source: string) {
+export function parseChordPro(source: string, defaults?: { title: string; artist: string; key: string }) {
   const metadata = new Map<string, string>();
   const sections: ChordSection[] = [];
   let section: ChordSection | undefined;
@@ -56,9 +56,9 @@ export function parseChordPro(source: string) {
     section.lines.push(parseLine(rawLine.trimEnd()));
   }
 
-  const title = metadata.get('title');
-  const artist = metadata.get('artist');
-  const key = metadata.get('key');
+  const title = metadata.get('title') || defaults?.title;
+  const artist = metadata.get('artist') || defaults?.artist;
+  const key = metadata.get('key') || defaults?.key;
   if (!title || !artist || !key) {
     throw new Error('ChordPro arrangement must specify title, artist and key.');
   }

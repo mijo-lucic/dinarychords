@@ -29,7 +29,7 @@ export function SongPage({ song }: { song: PublicSong }) {
         <Text className="text-lg text-muted sm:text-xl">{song.artist}</Text>
       </View>
 
-      <ChordViewer key={path} chordPro={song.chordPro} />
+      <ChordViewer key={path} {...song} />
     </PublicPage>
   );
 }

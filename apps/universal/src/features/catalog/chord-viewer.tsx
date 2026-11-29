@@ -2,6 +2,8 @@ import { parseChordPro, transposeChord } from '@dinaric-chords/chords';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import type { PublicSong } from './catalog';
+
 const maxSemitones = 12;
 
 type StepButtonProps = {
@@ -31,8 +33,8 @@ function formatOffset(semitones: number) {
   return '0';
 }
 
-export function ChordViewer({ chordPro }: { chordPro: string }) {
-  const song = useMemo(() => parseChordPro(chordPro), [chordPro]);
+export function ChordViewer({ title, artist, originalKey, chordPro }: Pick<PublicSong, 'title' | 'artist' | 'originalKey' | 'chordPro'>) {
+  const song = useMemo(() => parseChordPro(chordPro, { title, artist, key: originalKey }), [chordPro, title, artist, originalKey]);
   const [semitones, setSemitones] = useState(0);
   const preferFlats = semitones < 0;
   const currentKey = transposeChord(song.key, semitones, preferFlats);

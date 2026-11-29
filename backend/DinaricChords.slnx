@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="src/DinaricChords.Api/DinaricChords.Api.csproj" />
+  <Project Path="src/DinaricChords.Infrastructure/DinaricChords.Infrastructure.csproj" />
+  <Folder Name="/Modules/">
+    <Project Path="src/Modules/Catalog/DinaricChords.Catalog.csproj" />
+    <Project Path="src/Modules/Arrangements/DinaricChords.Arrangements.csproj" />
+  </Folder>
+</Solution>

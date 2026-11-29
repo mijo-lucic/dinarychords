@@ -1,0 +1,26 @@
+[
+  {
+    "artistSlug": "tihi-peron",
+    "songSlug": "kad-se-upale-fenjeri",
+    "title": "Kad se upale fenjeri",
+    "artist": "Tihi Peron",
+    "originalKey": "Am",
+    "chordPro": "{title: Kad se upale fenjeri}\n{artist: Tihi Peron}\n{key: Am}\n\n{start_of_verse}\n[Am]Kad se upale [F]fenjeri,\n[C]grad uspori, [G]utihne.\n[Am]Tvoj se korak [F]ulicom\n[C]vrati kao [G]poznat stih.\n{end_of_verse}\n\n{start_of_chorus}\n[F]Ostani još [C]malo tu,\n[G]dok se jutro [Am]ne probudi.\n[F]Neka svjetla [C]čuvaju\n[G]ono što smo [Am]prešutjeli.\n{end_of_chorus}"
+  },
+  {
+    "artistSlug": "tihi-peron",
+    "songSlug": "iza-stare-stanice",
+    "title": "Iza stare stanice",
+    "artist": "Tihi Peron",
+    "originalKey": "C",
+    "chordPro": "{title: Iza stare stanice}\n{artist: Tihi Peron}\n{key: C}\n\n{start_of_verse}\n[C]Iza stare [G]stanice\n[Am]čuvam kartu [F]bez adrese.\n[C]Kroz prozor se [G]dan prelije,\n[Am]nebo tiho [F]boju skine.\n{end_of_verse}\n\n{start_of_chorus}\n[F]Kad se svjetla [C/E]ugase,\n[G]pruga i dalje [Am]pamti nas.\n[F]Neka jutro [C]donese\n[G]jedan novi [C]polazak.\n{end_of_chorus}"
+  },
+  {
+    "artistSlug": "sjeverni-vjetar",
+    "songSlug": "trag-na-obali",
+    "title": "Trag na obali",
+    "artist": "Sjeverni Vjetar",
+    "originalKey": "Dm",
+    "chordPro": "{title: Trag na obali}\n{artist: Sjeverni Vjetar}\n{key: Dm}\n\n{start_of_verse}\n[Dm]Na mokrom kamenu [Bb]ostade trag,\n[F]jedan ga talas [C]ponese niz žal.\n[Dm]Pod brodskim svjetlom [Bb]savija se noć,\n[F]more mi kaže da [C]mogu poć'.\n{end_of_verse}\n\n{start_of_chorus}\n[Bb]Ostavi korak [F]pored mog,\n[C]dok vjetar mijenja [Dm]smjer.\n[Bb]Neka ga čuva [F]tiha plima,\n[C]trag kojim more [Dm]diše.\n{end_of_chorus}"
+  }
+]

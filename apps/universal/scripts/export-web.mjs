@@ -1,9 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, mkdtemp, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { catalogPath, listPublicSongs, publicUrl, songPath } from '../src/features/catalog/catalog.ts';
+import demoSongs from '../../../packages/catalog-data/demo-songs.json' with { type: 'json' };
+import { catalogPath, publicUrl, songPath } from '../src/features/catalog/catalog-paths.ts';
+import { fetchCatalogSnapshot } from './catalog-snapshot.mjs';
 
 const args = process.argv.slice(2);
 const { values } = parseArgs({
@@ -16,17 +18,38 @@ const { values } = parseArgs({
 const packageManager = process.env.npm_execpath;
 if (!packageManager) throw new Error('Run the web export with pnpm build:web.');
 
-const expo = spawnSync(
-  process.execPath,
-  [packageManager, 'run', 'export:web', ...args],
-  { stdio: 'inherit' },
-);
+const apiUrl = process.env.CATALOG_API_URL;
+const songs = apiUrl && !values.help ? await fetchCatalogSnapshot(apiUrl) : demoSongs;
+const env = { ...process.env };
+delete env.DINARICCHORDS_CATALOG_SNAPSHOT;
+let snapshotDirectory;
+try {
+  if (apiUrl && !values.help) {
+    const expoStateDirectory = resolve('.expo');
+    await mkdir(expoStateDirectory, { recursive: true });
+    snapshotDirectory = await mkdtemp(join(expoStateDirectory, 'catalog-'));
+    env.DINARICCHORDS_CATALOG_SNAPSHOT = join(snapshotDirectory, 'snapshot.json');
+    await writeFile(env.DINARICCHORDS_CATALOG_SNAPSHOT, JSON.stringify(songs));
+  }
 
-if (expo.error) throw expo.error;
-if (expo.status !== 0) process.exit(expo.status ?? 1);
-if (values.help) process.exit(0);
-
-const paths = [catalogPath, ...listPublicSongs().map(songPath)];
-const locations = paths.map((path) => `  <url><loc>${publicUrl(path)}</loc></url>`).join('\n');
-const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locations}\n</urlset>\n`;
-await writeFile(join(values['output-dir'] ?? 'dist', 'sitemap.xml'), sitemap);
+  const expo = spawnSync(process.execPath, [packageManager, 'run', 'export:web', ...args], {
+    env,
+    stdio: 'inherit',
+  });
+  if (expo.error) throw expo.error;
+  if (expo.status !== 0) {
+    process.exitCode = expo.status ?? 1;
+  } else if (!values.help) {
+    const paths = [catalogPath, ...songs.map(songPath)];
+    const locations = paths.map((path) => `  <url><loc>${publicUrl(path)}</loc></url>`).join('\n');
+    const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locations}\n</urlset>\n`;
+    await writeFile(join(values['output-dir'] ?? 'dist', 'sitemap.xml'), sitemap);
+  }
+} finally {
+  if (snapshotDirectory) {
+    await unlink(env.DINARICCHORDS_CATALOG_SNAPSHOT).catch((error) => {
+      if (error.code !== 'ENOENT') throw error;
+    });
+    await rmdir(snapshotDirectory);
+  }
+}

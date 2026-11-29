@@ -32,6 +32,18 @@ test('parses section and chord positions while preserving the lyric', () => {
   ]);
 });
 
+test('uses catalog metadata when ChordPro omits its header', () => {
+  const body = '[Dm]Stih';
+  const defaults = { title: 'Demo', artist: 'Demo izvođač', key: 'Dm' };
+
+  assert.throws(() => parseChordPro(body), /must specify title, artist and key/);
+  assert.deepEqual(parseChordPro(body, defaults), {
+    ...defaults,
+    sections: [{ kind: 'verse', lines: [[{ chord: 'Dm', lyric: 'Stih' }]] }],
+  });
+  assert.equal(parseChordPro('{key: Am}\n' + body, defaults).key, 'Am');
+});
+
 test('transposes both directions, retaining quality and slash bass', () => {
   assert.equal(transposeChord('Am', 2), 'Bm');
   assert.equal(transposeChord('C', -1), 'B');
