@@ -1,0 +1,14 @@
+{
+  "name": "@dinaric-chords/api-client",
+  "private": true,
+  "type": "module",
+  "exports": "./src/catalog.ts",
+  "scripts": {
+    "generate": "node scripts/export-openapi.mjs && orval",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "orval": "7.21.0",
+    "typescript": "~5.9.3"
+  }
+}

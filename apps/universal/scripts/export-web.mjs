@@ -19,6 +19,9 @@ const packageManager = process.env.npm_execpath;
 if (!packageManager) throw new Error('Run the web export with pnpm build:web.');
 
 const apiUrl = process.env.CATALOG_API_URL;
+if (!values.help && process.env.REQUIRE_CATALOG_API === '1' && !apiUrl) {
+  throw new Error('Set CATALOG_API_URL for a deployment web export.');
+}
 const songs = apiUrl && !values.help ? await fetchCatalogSnapshot(apiUrl) : demoSongs;
 const env = { ...process.env };
 delete env.DINARICCHORDS_CATALOG_SNAPSHOT;

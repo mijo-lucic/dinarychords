@@ -1,3 +1,4 @@
+import { getListSongArrangementsUrl, getListSongsUrl } from '../../../packages/api-client/src/catalog.ts';
 import { songPath } from '../src/features/catalog/catalog-paths.ts';
 
 const pageSize = 100;
@@ -29,7 +30,7 @@ async function readSong(origin, song) {
     throw new Error('Catalog API returned an invalid song.');
   }
 
-  const arrangements = await readJson(origin, '/api/v1/songs/' + song.id + '/arrangements');
+  const arrangements = await readJson(origin, getListSongArrangementsUrl(song.id));
   if (!Array.isArray(arrangements)) {
     throw new Error('Catalog API returned an invalid arrangement list for ' + song.id);
   }
@@ -61,7 +62,7 @@ export async function fetchCatalogSnapshot(apiUrl) {
   const songs = [];
   const paths = new Set();
   for (let page = 1; page !== null;) {
-    const result = await readJson(url, '/api/v1/songs?page=' + page + '&pageSize=' + pageSize);
+    const result = await readJson(url, getListSongsUrl({ page, pageSize }));
     if (!result || !Array.isArray(result.items) || result.items.length > pageSize
       || (result.nextPage !== null && (result.nextPage !== page + 1 || result.items.length !== pageSize))) {
       throw new Error('Catalog API returned an invalid page of songs.');

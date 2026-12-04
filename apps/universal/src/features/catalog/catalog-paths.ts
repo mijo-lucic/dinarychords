@@ -4,11 +4,12 @@ type SongSlugs = {
 };
 
 export const catalogPath = '/pjesme';
+export const searchPath = '/pretraga';
 
 export function songPath({ artistSlug, songSlug }: SongSlugs) {
   return `/akordi/${encodeURIComponent(artistSlug)}/${encodeURIComponent(songSlug)}` as const;
 }
 
 export function publicUrl(path: string) {
-  return `https://dinaricchords.com${path}`;
+  return new URL(path, process.env.EXPO_PUBLIC_WEB_ORIGIN ?? 'https://dinaricchords.com').href;
 }

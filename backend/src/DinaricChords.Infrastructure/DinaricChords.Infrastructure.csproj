@@ -3,6 +3,10 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../Modules/Catalog/DinaricChords.Catalog.csproj" />
     <ProjectReference Include="../Modules/Arrangements/DinaricChords.Arrangements.csproj" />
+    <ProjectReference Include="../Modules/Search/DinaricChords.Search.csproj" />
+    <ProjectReference Include="../Modules/Identity/DinaricChords.Identity.csproj" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15" />
+    <PackageReference Include="OpenIddict.EntityFrameworkCore" Version="7.9.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <EmbeddedResource Include="../../../packages/catalog-data/demo-songs.json" LogicalName="DinaricChords.DemoSongs.json" />

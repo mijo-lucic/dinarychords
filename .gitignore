@@ -68,6 +68,9 @@ web_modules/
 # dotenv environment variable files
 *.env
 *.env.*
+infrastructure/identity-files/
+infrastructure/identity-keys/
+infrastructure/.local/
 
 # Environment-specific ASP.NET Core settings
 appsettings.*.json
@@ -160,6 +163,7 @@ vite.config.ts.timestamp-*
 
 # Visual Studio workspace cache
 .vs/
+backend/**/*.csproj.user
 
 # .NET build output
 backend/**/bin/

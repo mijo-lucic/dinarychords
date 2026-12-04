@@ -4,5 +4,10 @@
   <Folder Name="/Modules/">
     <Project Path="src/Modules/Catalog/DinaricChords.Catalog.csproj" />
     <Project Path="src/Modules/Arrangements/DinaricChords.Arrangements.csproj" />
+    <Project Path="src/Modules/Search/DinaricChords.Search.csproj" />
+    <Project Path="src/Modules/Identity/DinaricChords.Identity.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="tests/DinaricChords.IntegrationTests/DinaricChords.IntegrationTests.csproj" />
   </Folder>
 </Solution>

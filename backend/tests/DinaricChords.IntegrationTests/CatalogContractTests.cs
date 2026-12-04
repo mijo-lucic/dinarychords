@@ -1,0 +1,218 @@
+using System.Net;
+using System.Text.Json;
+using DinaricChords.Arrangements.Domain;
+using DinaricChords.Catalog.Domain;
+using DinaricChords.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Xunit;
+
+namespace DinaricChords.IntegrationTests;
+
+public sealed class CatalogContractTests(PostgreSqlFixture postgres) : IClassFixture<PostgreSqlFixture>, IAsyncLifetime
+{
+    private const string Songs = "/api/v1/songs";
+    private DinaricChordsDbContext database = null!;
+    private CatalogApiFactory api = null!;
+    private HttpClient client = null!;
+
+    public async Task InitializeAsync()
+    {
+        database = await postgres.CreateEmptyDatabaseAsync();
+        await database.Database.MigrateAsync();
+        api = new CatalogApiFactory(database.Database.GetConnectionString()!);
+        client = api.CreateClient();
+    }
+
+    public async Task DisposeAsync()
+    {
+        client?.Dispose();
+        if (api is not null)
+        {
+            await api.DisposeAsync();
+        }
+
+        if (database is not null)
+        {
+            await database.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task SongPagesUseStableSlugOrderingAndExistingDefaults()
+    {
+        var firstArtist = new Artist(Guid.NewGuid(), "Žar u magli", "zar-u-magli");
+        var secondArtist = new Artist(Guid.NewGuid(), "Zeleni oblak", "zeleni-oblak");
+        var expected = Enumerable.Range(0, 26)
+            .Select(index => new Song(Guid.NewGuid(), index < 25 ? firstArtist.Id : secondArtist.Id,
+                $"Demo pjesma {index}", index < 25 ? $"song-{index:00}" : "aaa", isPublished: true))
+            .ToArray();
+        database.AddRange(secondArtist, firstArtist,
+            new Song(Guid.NewGuid(), firstArtist.Id, "Privatna pjesma", "aaa"));
+        database.AddRange(expected.Reverse());
+        await database.SaveChangesAsync();
+
+        using var firstPage = await ReadJsonAsync(Songs);
+        Assert.Equal(2, firstPage.RootElement.GetProperty("nextPage").GetInt32());
+        var items = firstPage.RootElement.GetProperty("items").EnumerateArray().ToArray();
+        Assert.Equal(expected.Take(25).Select(song => song.Id), items.Select(song => song.GetProperty("id").GetGuid()));
+        Assert.Equal("Žar u magli", items[0].GetProperty("artist").GetString());
+        Assert.Equal("zar-u-magli", items[0].GetProperty("artistSlug").GetString());
+        Assert.Equal("song-00", items[0].GetProperty("songSlug").GetString());
+        Assert.Equal(expected[0].Title, items[0].GetProperty("title").GetString());
+
+        using var secondPage = await ReadJsonAsync($"{Songs}?page=2&pageSize=25");
+        var last = Assert.Single(secondPage.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(expected[^1].Id, last.GetProperty("id").GetGuid());
+        Assert.Equal(JsonValueKind.Null, secondPage.RootElement.GetProperty("nextPage").ValueKind);
+
+        using var emptyPage = await ReadJsonAsync($"{Songs}?page=3&pageSize=25");
+        Assert.Empty(emptyPage.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, emptyPage.RootElement.GetProperty("nextPage").ValueKind);
+    }
+
+    [Theory]
+    [InlineData("pageSize=0", "pageSize")]
+    [InlineData("pageSize=101", "pageSize")]
+    [InlineData("page=0", "page")]
+    [InlineData("page=2147483647&pageSize=100", "page")]
+    public async Task PagingBoundsReturnValidationProblems(string query, string field)
+    {
+        using var problem = await ReadJsonAsync($"{Songs}?{query}", HttpStatusCode.BadRequest);
+        Assert.Equal(400, problem.RootElement.GetProperty("status").GetInt32());
+        Assert.NotEmpty(problem.RootElement.GetProperty("errors").GetProperty(field).EnumerateArray());
+    }
+
+    [Fact]
+    public async Task ArrangementsRequireAPublishedSongAndClearedRevision()
+    {
+        var artist = new Artist(Guid.NewGuid(), "Tiha obala", "tiha-obala");
+        var publicSong = new Song(Guid.NewGuid(), artist.Id, "Zora", "zora", isPublished: true);
+        var metadataOnly = new Song(Guid.NewGuid(), artist.Id, "Odsjaj", "odsjaj", isPublished: true);
+        var privateSong = new Song(Guid.NewGuid(), artist.Id, "Skrivena pjesma", "skrivena");
+        var first = new Arrangement(new Guid("00000000-0000-0000-0000-000000000002"), publicSong.Id);
+        var second = new Arrangement(new Guid("00000000-0000-0000-0000-000000000003"), publicSong.Id);
+        var later = new Arrangement(new Guid("00000000-0000-0000-0000-000000000001"), publicSong.Id, displayOrder: 1);
+        var draftOnly = new Arrangement(Guid.NewGuid(), metadataOnly.Id);
+        var uncleared = new Arrangement(Guid.NewGuid(), publicSong.Id);
+        var hiddenParent = new Arrangement(Guid.NewGuid(), privateSong.Id);
+        var publicRevision = new ArrangementRevision(Guid.NewGuid(), first.Id, "C", "[C]Jutro se budi", true, true);
+        database.AddRange(artist, publicSong, metadataOnly, privateSong, later, second, first, draftOnly, uncleared,
+            hiddenParent, publicRevision,
+            new ArrangementRevision(Guid.NewGuid(), first.Id, "D", "[D]Privatna izmjena", false, true),
+            new ArrangementRevision(Guid.NewGuid(), second.Id, "G", "[G]More sja", true, true),
+            new ArrangementRevision(Guid.NewGuid(), later.Id, "C", "[C]Barka plovi", true, true),
+            new ArrangementRevision(Guid.NewGuid(), draftOnly.Id, "A", "[A]Nacrt"),
+            new ArrangementRevision(Guid.NewGuid(), uncleared.Id, "A", "[A]Bez dozvole", true, false),
+            new ArrangementRevision(Guid.NewGuid(), hiddenParent.Id, "A", "[A]Skrivena pjesma", true, true));
+        await database.SaveChangesAsync();
+
+        using var song = await ReadJsonAsync($"{Songs}/{publicSong.Id}");
+        Assert.Equal(publicSong.Id, song.RootElement.GetProperty("id").GetGuid());
+
+        using var arrangements = await ReadJsonAsync($"{Songs}/{publicSong.Id}/arrangements");
+        Assert.Equal(new[] { first.Id, second.Id, later.Id },
+            arrangements.RootElement.EnumerateArray().Select(item => item.GetProperty("id").GetGuid()));
+
+        using var detail = await ReadJsonAsync($"/api/v1/arrangements/{first.Id}");
+        Assert.Equal(publicSong.Id, detail.RootElement.GetProperty("songId").GetGuid());
+        Assert.Equal(publicRevision.Id, detail.RootElement.GetProperty("revisionId").GetGuid());
+        Assert.Equal(publicRevision.OriginalKey, detail.RootElement.GetProperty("originalKey").GetString());
+        Assert.Equal(publicRevision.ChordPro, detail.RootElement.GetProperty("chordPro").GetString());
+
+        using var absent = await ReadJsonAsync($"{Songs}/{metadataOnly.Id}/arrangements");
+        Assert.Empty(absent.RootElement.EnumerateArray());
+
+        foreach (var path in new[] { $"{Songs}/{privateSong.Id}", $"{Songs}/{privateSong.Id}/arrangements",
+                     $"{Songs}/{Guid.Empty}", $"/api/v1/arrangements/{draftOnly.Id}",
+                     $"/api/v1/arrangements/{uncleared.Id}", $"/api/v1/arrangements/{hiddenParent.Id}" })
+        {
+            using var problem = await ReadJsonAsync(path, HttpStatusCode.NotFound);
+            Assert.Equal(404, problem.RootElement.GetProperty("status").GetInt32());
+        }
+    }
+
+    [Fact]
+    public async Task ArtistEndpointsExposePublishedMetadataAndFilterPrivateSongs()
+    {
+        const string artistsPath = "/api/v1/artists";
+        var publicArtist = new Artist(Guid.NewGuid(), "Jutarnji odsjaj", "jutarnji-odsjaj");
+        var otherArtist = new Artist(Guid.NewGuid(), "Svjetla grada", "svjetla-grada");
+        var privateArtist = new Artist(Guid.NewGuid(), "Skriveno more", "skriveno-more");
+        var metadataOnly = new Song(Guid.NewGuid(), publicArtist.Id, "Odjek", "odjek", isPublished: true);
+        database.AddRange(otherArtist, publicArtist, privateArtist, metadataOnly,
+            new Song(Guid.NewGuid(), publicArtist.Id, "Privatna pjesma", "privatna"),
+            new Song(Guid.NewGuid(), otherArtist.Id, "U gradu", "u-gradu", isPublished: true),
+            new Song(Guid.NewGuid(), privateArtist.Id, "Tajna", "tajna"));
+        await database.SaveChangesAsync();
+
+        using var page = await ReadJsonAsync($"{artistsPath}?pageSize=1");
+        Assert.Equal(2, page.RootElement.GetProperty("nextPage").GetInt32());
+        var artist = Assert.Single(page.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(publicArtist.Id, artist.GetProperty("id").GetGuid());
+        Assert.Equal(publicArtist.Slug, artist.GetProperty("slug").GetString());
+
+        using var detail = await ReadJsonAsync($"{artistsPath}/{publicArtist.Id}");
+        Assert.Equal(publicArtist.Name, detail.RootElement.GetProperty("name").GetString());
+
+        using var songs = await ReadJsonAsync($"{artistsPath}/{publicArtist.Id}/songs");
+        var song = Assert.Single(songs.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Equal(metadataOnly.Id, song.GetProperty("id").GetGuid());
+
+        using var hidden = await ReadJsonAsync($"{artistsPath}/{privateArtist.Id}", HttpStatusCode.NotFound);
+        using var hiddenSongs = await ReadJsonAsync($"{artistsPath}/{privateArtist.Id}/songs", HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task OpenApiKeepsThePublicOperationNamesAndPaths()
+    {
+        using var openApi = await ReadJsonAsync("/openapi/v1.json");
+        var operations = openApi.RootElement.GetProperty("paths").EnumerateObject()
+            .Where(path => path.Name.StartsWith("/api/v1/", StringComparison.Ordinal) && path.Value.TryGetProperty("get", out _))
+            .ToDictionary(path => path.Name.TrimEnd('/'), path => path.Value.GetProperty("get")
+                .GetProperty("operationId").GetString());
+
+        Assert.Equal("ListSongs", operations[Songs]);
+        Assert.Equal("GetSong", operations[$"{Songs}/{{id}}"]);
+        Assert.Equal("ListSongArrangements", operations[$"{Songs}/{{id}}/arrangements"]);
+        Assert.Equal("GetArrangement", operations["/api/v1/arrangements/{id}"]);
+        Assert.Equal("ListArtists", operations["/api/v1/artists"]);
+        Assert.Equal("GetArtist", operations["/api/v1/artists/{id}"]);
+        Assert.Equal("ListArtistSongs", operations["/api/v1/artists/{id}/songs"]);
+        Assert.Equal("SearchCatalog", operations["/api/v1/search"]);
+        Assert.Equal("GetMe", operations["/api/v1/users/me"]);
+    }
+
+    [Fact]
+    public async Task LivenessRemainsHealthyWhenDatabaseAccessFails()
+    {
+        foreach (var path in new[] { "/health", "/health/live", "/health/ready" })
+        {
+            using var healthy = await client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.OK, healthy.StatusCode);
+        }
+
+        var invalidConnection = new NpgsqlConnectionStringBuilder(postgres.ConnectionString)
+        {
+            Username = "missing_health_test_user",
+            Timeout = 2
+        };
+        await using var unavailableApi = new CatalogApiFactory(invalidConnection.ConnectionString);
+        using var unavailableClient = unavailableApi.CreateClient();
+        using var liveness = await unavailableClient.GetAsync("/health/live");
+        using var readiness = await unavailableClient.GetAsync("/health/ready");
+        using var legacyHealth = await unavailableClient.GetAsync("/health");
+
+        Assert.Equal(HttpStatusCode.OK, liveness.StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, readiness.StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, legacyHealth.StatusCode);
+    }
+
+    private async Task<JsonDocument> ReadJsonAsync(string path, HttpStatusCode status = HttpStatusCode.OK)
+    {
+        using var response = await client.GetAsync(path);
+        Assert.Equal(status, response.StatusCode);
+        await using var body = await response.Content.ReadAsStreamAsync();
+        return await JsonDocument.ParseAsync(body);
+    }
+}

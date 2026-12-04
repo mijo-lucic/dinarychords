@@ -1,0 +1,16 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0.404 AS build
+WORKDIR /src
+COPY global.json ./
+COPY backend/Directory.Build.props backend/
+COPY backend/src/ backend/src/
+COPY packages/catalog-data/demo-songs.json packages/catalog-data/
+RUN dotnet publish backend/src/DinaricChords.Api/DinaricChords.Api.csproj -c Release -o /out
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.15
+WORKDIR /app
+COPY --from=build /out ./
+RUN install -d -o "$APP_UID" -m 0700 /var/identity-keys
+ENV ASPNETCORE_HTTP_PORTS=8080
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "DinaricChords.Api.dll"]

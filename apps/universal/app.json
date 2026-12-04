@@ -2,6 +2,7 @@
   "expo": {
     "name": "DinaricChords",
     "slug": "dinaric-chords",
+    "scheme": "dinaricchords",
     "platforms": ["web"],
     "userInterfaceStyle": "automatic",
     "plugins": ["expo-router"],

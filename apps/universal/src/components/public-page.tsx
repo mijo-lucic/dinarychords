@@ -2,14 +2,14 @@ import { Link } from 'expo-router';
 import type { PropsWithChildren } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 
-import { catalogPath } from '../features/catalog/catalog';
+import { catalogPath, searchPath } from '../features/catalog/catalog-paths';
 import { ThemeToggle } from './theme-control';
 
 const siteLogo = require('../../assets/logo.png');
 
 export function PublicPage({ children }: PropsWithChildren) {
   return (
-    <ScrollView className="flex-1 bg-canvas">
+    <ScrollView className="flex-1 bg-canvas" keyboardShouldPersistTaps="handled">
       <View role="banner" className="border-b border-edge">
         <View className="mx-auto w-full max-w-[1040px] flex-row flex-wrap items-center justify-between gap-x-5 gap-y-2 px-5 py-3 sm:px-9">
           <Link href="/" asChild>
@@ -31,9 +31,12 @@ export function PublicPage({ children }: PropsWithChildren) {
             </Pressable>
           </Link>
           <View className="flex-row flex-wrap items-center gap-2">
-            <View role="navigation">
+            <View role="navigation" className="flex-row flex-wrap items-center">
               <Link href={catalogPath} className="rounded px-2 py-3 text-sm font-semibold text-accent web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-accent web:hover:underline">
                 Katalog pjesama
+              </Link>
+              <Link href={searchPath} className="rounded px-2 py-3 text-sm font-semibold text-accent web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:underline">
+                Pretraga
               </Link>
             </View>
             <ThemeToggle />

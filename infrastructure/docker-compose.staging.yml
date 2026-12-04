@@ -1,0 +1,86 @@
+x-api: &api
+  image: ${STAGING_API_IMAGE:?Set STAGING_API_IMAGE to the versioned API image}
+  networks: [application, data]
+  env_file:
+    - path: ${STAGING_IDENTITY_ENV:-./identity.staging.env}
+      required: false
+  volumes:
+    - ${STAGING_IDENTITY_FILES:-./identity-files}:/run/identity:ro
+    - ${STAGING_KEY_DIRECTORY:-./identity-keys}:/var/identity-keys
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: dinaricchords
+      POSTGRES_USER: dinaricchords_migrator
+      POSTGRES_PASSWORD: ${STAGING_DB_MIGRATOR_PASSWORD:?Set STAGING_DB_MIGRATOR_PASSWORD}
+    networks: [data]
+    volumes:
+      - staging-postgres:/var/lib/postgresql
+    healthcheck:
+      test: [CMD, pg_isready, -U, dinaricchords_migrator, -d, dinaricchords]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    <<: *api
+    profiles: [release]
+    environment:
+      ConnectionStrings__DinaricChordsDb: Host=postgres;Database=dinaricchords;Username=dinaricchords_migrator;Password=${STAGING_DB_MIGRATOR_PASSWORD};GSS Encryption Mode=Disable
+    command: [--migrate]
+
+  db-roles:
+    image: postgres:18-alpine
+    profiles: [release]
+    networks: [data]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: dinaricchords
+      PGUSER: dinaricchords_migrator
+      PGPASSWORD: ${STAGING_DB_MIGRATOR_PASSWORD}
+      STAGING_DB_RUNTIME_PASSWORD: ${STAGING_DB_RUNTIME_PASSWORD:?Set STAGING_DB_RUNTIME_PASSWORD}
+    volumes:
+      - ./postgres/staging-permissions.sql:/release/permissions.sql:ro
+    entrypoint: [psql, -f, /release/permissions.sql]
+
+  api:
+    <<: *api
+    environment:
+      ConnectionStrings__DinaricChordsDb: Host=postgres;Database=dinaricchords;Username=dinaricchords_runtime;Password=${STAGING_DB_RUNTIME_PASSWORD};GSS Encryption Mode=Disable
+      Proxy__KnownAddress: ${STAGING_PROXY_IP:-172.30.84.10}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  nginx:
+    image: ${STAGING_WEB_IMAGE:?Set STAGING_WEB_IMAGE to the versioned export image}
+    environment:
+      STAGING_API_HOST: ${STAGING_API_HOST:?Set STAGING_API_HOST}
+      STAGING_WEB_HOST: ${STAGING_WEB_HOST:?Set STAGING_WEB_HOST}
+      STAGING_CERT_NAME: ${STAGING_CERT_NAME:?Set STAGING_CERT_NAME}
+      NGINX_ENVSUBST_FILTER: ^STAGING_(API_HOST|WEB_HOST|CERT_NAME)$
+    volumes:
+      - ./nginx/staging.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ${STAGING_CLOUDFLARE_CONF:?Set STAGING_CLOUDFLARE_CONF}:/etc/nginx/cloudflare/realip.conf:ro
+      - ${STAGING_LETSENCRYPT_DIRECTORY:?Set STAGING_LETSENCRYPT_DIRECTORY}:/etc/letsencrypt:ro
+    ports:
+      - ${STAGING_HTTPS_BIND:-0.0.0.0:443}:443
+    networks:
+      application:
+        ipv4_address: ${STAGING_PROXY_IP:-172.30.84.10}
+    depends_on: [api]
+    restart: unless-stopped
+
+networks:
+  application:
+    ipam:
+      config:
+        - subnet: ${STAGING_APPLICATION_SUBNET:-172.30.84.0/24}
+  data:
+    internal: true
+
+volumes:
+  staging-postgres:

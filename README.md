@@ -11,13 +11,37 @@ pnpm install
 pnpm web
 ```
 
-Otvori `/pjesme` na lokalnoj adresi koju Expo ispiše. Lokalni Expo koristi tri demo pjesme iz `packages/catalog-data/demo-songs.json`.
+Otvori `/pjesme` na lokalnoj adresi koju Expo ispiše. Lokalni Expo koristi tri demo pjesme iz `packages/catalog-data/demo-songs.json`. Za pretragu pokreni lokalni Docker stack, koji na istoj adresi servira Expo i API.
+
+## Lokalni Docker stack
+
+Pokreni Docker Desktop, pa iz korijena repozitorija pokreni sljedeće komande u PowerShellu 7.4 ili novijem.
+
+```powershell
+pnpm install --frozen-lockfile
+pwsh -File infrastructure/scripts/local-up.ps1
+```
+
+| Adresa | Namjena |
+| --- | --- |
+| `https://localhost:8443/pjesme` | Web katalog koji se gradi iz lokalnog API-ja |
+| `https://localhost:8443/pretraga?q=fenjeri` | Web pretraga koja koristi lokalni API |
+| `https://localhost:8443/api/v1/search?q=fenjeri` | Pretraga kataloga |
+| `https://localhost:8443/session/login` | Prijava kroz lokalni OpenIddict tok |
+| `https://localhost:8443/Identity/Account/Register` | Kreiranje lokalnog korisničkog računa |
+| `http://localhost:8025` | Mailpit inbox za potvrdu računa i obnovu lozinke |
+
+Web i API dijele isto HTTPS porijeklo. Skripta generiše razvojni certifikat u `infrastructure/.local/certificates/localhost.crt` i koristi ga za provjeru tokom izgradnje. Za pristup iz preglednika koristi taj certifikat kao lokalni certifikat od povjerenja. Lokalni Compose projekat zadržava bazu, ključeve sesije i inbox u zasebnim Docker volumenima. Samo NGINX i Mailpit inbox imaju portove na hostu, oba na `127.0.0.1`. Ponovno pokretanje skripte primjenjuje migracije i obnavlja statički export.
+
+```powershell
+docker compose --env-file infrastructure/.local/compose.env --file infrastructure/docker-compose.local.yml down
+```
 
 ## Katalog i .NET API
 
 ASP.NET Core 10 služi REST API kao jedna aplikacija. Modul Catalog posjeduje izvođače i pjesme, a Arrangements posjeduje aranžmane i ChordPro revizije. Moduli imaju zasebne domenske modele i ugovore za upite. Infrastruktura provodi te ugovore preko EF Corea i PostgreSQL shema `catalog` i `arrangements`.
 
-Za lokalnu bazu i API potrebni su .NET 10 SDK i Docker Compose. Pokreni iz korijena repozitorija u PowerShellu. Koristi lozinku iz `infrastructure/.env` ako je već podešena. Postojeći Docker volumen zadržava lozinku s kojom je baza inicijalizirana.
+Za lokalnu bazu i API potrebni su .NET SDK iz `global.json` i Docker Compose. Pokreni iz korijena repozitorija u PowerShellu. Koristi lozinku iz `infrastructure/.env` ako je već podešena. Postojeći Docker volumen zadržava lozinku s kojom je baza inicijalizirana.
 
 ```powershell
 $env:POSTGRES_PASSWORD = Read-Host 'Lokalna PostgreSQL lozinka (slova i brojevi)' -MaskInput
@@ -38,8 +62,16 @@ Opcionalni `appsettings.Development.json` može sadržavati lokalne postavke baz
 | `GET /api/v1/songs?page=1&pageSize=25` | Stranica objavljenih pjesama s poljima `items` i `nextPage` |
 | `GET /api/v1/songs/{id}` | Metapodaci objavljene pjesme |
 | `GET /api/v1/songs/{id}/arrangements` | Aranžmani pjesme s objavljenom i odobrenom ChordPro revizijom |
+| `GET /api/v1/artists?page=1&pageSize=25` | Stranica izvođača koji imaju objavljene pjesme |
+| `GET /api/v1/artists/{id}` | Metapodaci javnog izvođača |
+| `GET /api/v1/artists/{id}/songs?page=1&pageSize=25` | Stranica objavljenih pjesama izvođača |
+| `GET /api/v1/search?q=tekst&page=1&pageSize=25` | Pretraga javnih izvođača i pjesama, uključujući pjesme bez javnog aranžmana |
+| `GET /api/v1/users/me` | Profil prijavljenog korisnika |
+| `PUT /api/v1/users/me/preferences` | Postavke imena za prikaz, teme i notacije prijavljenog korisnika |
 | `GET /api/v1/arrangements/{id}` | Aranžman s javnom revizijom i izvornim tonalitetom |
 | `GET /health` | Status dostupnosti PostgreSQL-a |
+| `GET /health/live` | Status rada API procesa |
+| `GET /health/ready` | Status spremnosti API-ja uz provjeru PostgreSQL-a |
 | `GET /openapi/v1.json` | OpenAPI dokument u Development okruženju |
 
 U drugom terminalu postavi adresu API-ja prije statičkog web builda.
@@ -56,12 +88,20 @@ Build koristi isti skup podataka za katalog, direktne URL-ove i sitemap. Za svak
 ```sh
 pnpm typecheck
 pnpm test
+dotnet tool restore
 dotnet build backend/DinaricChords.slnx
+dotnet test backend/DinaricChords.slnx --no-build
 pnpm build:web
 pnpm --filter @dinaric-chords/universal exec expo serve
 ```
 
 Build piše HTML stranice i `sitemap.xml` u `apps/universal/dist`. Sitemap i kanonske adrese koriste planiranu domenu `https://dinaricchords.com`. Na statičkom hostingu mapiraj URL-ove bez ekstenzije na generisane `.html` datoteke i vrati HTTP 404 za nepoznate adrese.
+
+Backend integracijski testovi zahtijevaju pokrenut Docker. Testcontainers pokreće zasebnu PostgreSQL instancu za provjeru migracija, demo podataka, javnih API ugovora i health endpointa.
+
+Nakon izmjene javnog API ugovora pokreni `pnpm --filter @dinaric-chords/api-client generate` i `pnpm --filter @dinaric-chords/api-client typecheck`. Generiranje piše OpenAPI dokument i TypeScript klijent u `packages/api-client`.
+
+Za konfiguraciju privremene objave, pretrage i prijave pogledaj [staging runbook](docs/architecture/staging-release.md). Lokalni javni API može raditi s isključenim modulom Identity.
 
 ## Provjera statičkog objavljivanja
 

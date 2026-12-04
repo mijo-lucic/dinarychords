@@ -1,0 +1,88 @@
+name: Backend verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: dotnet tool restore
+      - run: dotnet restore backend/DinaricChords.slnx
+      - run: dotnet build backend/DinaricChords.slnx --configuration Release --no-restore
+      - run: dotnet test backend/DinaricChords.slnx --configuration Release --no-build
+      - run: pnpm --filter @dinaric-chords/api-client generate
+      - run: git diff --exit-code -- packages/api-client/openapi packages/api-client/src
+      - run: pnpm --filter @dinaric-chords/api-client typecheck
+      - run: pnpm typecheck
+      - name: Export web from the running catalog API
+        shell: bash
+        run: |
+          set -euo pipefail
+          compose=(docker compose --project-name "dinaricchords-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" --file infrastructure/docker-compose.yml)
+          export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          export ConnectionStrings__DinaricChordsDb="Host=127.0.0.1;Port=5432;Database=dinaricchords;Username=dinaricchords;Password=$POSTGRES_PASSWORD"
+          export CATALOG_API_URL=http://127.0.0.1:5080
+          export_dir="$RUNNER_TEMP/dinaricchords-web"
+          api_project=backend/src/DinaricChords.Api
+
+          cleanup() {
+            if [[ -n ${api_pid:-} ]]; then
+              kill "$api_pid" 2>/dev/null || true
+              wait "$api_pid" || true
+            fi
+            "${compose[@]}" down --volumes
+          }
+          trap cleanup EXIT
+
+          "${compose[@]}" up --detach --wait
+          dotnet run --project "$api_project" --configuration Release --no-build --no-launch-profile -- --environment Development --migrate --seed-demo
+
+          # Give one demo song an API-only preferred arrangement and create a metadata-only song.
+          "${compose[@]}" exec -T postgres psql -U dinaricchords -d dinaricchords -v ON_ERROR_STOP=1 <<'SQL'
+          WITH preferred AS (
+            INSERT INTO arrangements.arrangements (id, song_id, display_order)
+            SELECT gen_random_uuid(), id, -1 FROM catalog.songs WHERE slug = 'kad-se-upale-fenjeri'
+            RETURNING id
+          )
+          INSERT INTO arrangements.revisions (id, arrangement_id, original_key, chord_pro, is_published, is_cleared_for_publication)
+          SELECT gen_random_uuid(), id, 'C', '[C]Jutarnji fijaker', true, true FROM preferred;
+
+          INSERT INTO catalog.songs (id, artist_id, title, slug, is_published)
+          SELECT gen_random_uuid(), id, 'Tihi pokret', 'tihi-pokret-ci', true FROM catalog.artists WHERE slug = 'tihi-peron';
+          SQL
+
+          dotnet "$api_project/bin/Release/net10.0/DinaricChords.Api.dll" --environment Development --urls "$CATALOG_API_URL" &
+          api_pid=$!
+          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 "$CATALOG_API_URL/health/ready"
+          if CATALOG_API_URL=http://127.0.0.1:1 REQUIRE_CATALOG_API=1 pnpm build:web --output-dir "$export_dir"; then
+            echo 'A deployment export unexpectedly succeeded with an unavailable API.' >&2
+            exit 1
+          fi
+          export REQUIRE_CATALOG_API=1
+          pnpm build:web --output-dir "$export_dir"
+
+          song_path=akordi/tihi-peron/kad-se-upale-fenjeri
+          grep -Fq 'Jutarnji fijaker' "$export_dir/$song_path.html"
+          grep -Fq "https://dinaricchords.com/$song_path" "$export_dir/sitemap.xml"
+          test ! -e "$export_dir/akordi/tihi-peron/tihi-pokret-ci.html"
+          if grep -Fq 'tihi-pokret-ci' "$export_dir/sitemap.xml"; then
+            echo 'A song without a public arrangement appeared in the sitemap.' >&2
+            exit 1
+          fi

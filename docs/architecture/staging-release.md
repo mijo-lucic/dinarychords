@@ -1,0 +1,49 @@
+# Staging release for search and identity
+
+Build deployable images from the repository root. Use the same immutable API image for the standalone migration job and the running service. Publish the API for the read-only increment first, then use its staging origin for the static Expo export.
+
+```sh
+docker build -f infrastructure/docker/Dockerfile.api -t "$STAGING_API_IMAGE" .
+REQUIRE_CATALOG_API=1 CATALOG_API_URL="https://$STAGING_API_HOST" pnpm build:web
+docker build -f infrastructure/docker/Dockerfile.web -t "$STAGING_WEB_IMAGE" .
+```
+
+The web export requires the live catalog when `REQUIRE_CATALOG_API=1`. To bootstrap an empty staging host, build the export against an internal instance of the same API image with the staging catalog, then deploy both images. Verify the staged export uses the intended catalog and checked-in original or cleared content.
+
+## Origin and database
+
+Provide a protected Compose env file with image references, `STAGING_WEB_HOST`, `STAGING_API_HOST`, `STAGING_CERT_NAME`, `STAGING_LETSENCRYPT_DIRECTORY`, `STAGING_CLOUDFLARE_CONF`, and independent `STAGING_DB_MIGRATOR_PASSWORD` and `STAGING_DB_RUNTIME_PASSWORD` values. Use randomly generated hexadecimal database passwords for the connection-string interpolation. Set a distinct Compose project name and a nonoverlapping application subnet for the target.
+
+Install the SAN certificate for both hostnames in the configured Certbot directory. Use Cloudflare Full (strict) for the origin. The real IP include contains only `set_real_ip_from` directives for the configured Cloudflare ranges. NGINX replaces forwarded headers and Kestrel trusts the configured NGINX address. The published ports and origin firewall should expose HTTPS to the configured Cloudflare proxies. Set the Cloudflare API hostname cache rule to bypass shared caches, including browser and bearer sessions.
+
+Run these commands with the staging project, env file, and target-specific Compose options. Preserve a database backup before the schema upgrade.
+
+```sh
+docker compose --env-file "$STAGING_ENV" -f infrastructure/docker-compose.staging.yml config --quiet
+docker compose --env-file "$STAGING_ENV" -f infrastructure/docker-compose.staging.yml up -d --wait postgres
+docker compose --env-file "$STAGING_ENV" -f infrastructure/docker-compose.staging.yml run --rm migrate
+docker compose --env-file "$STAGING_ENV" -f infrastructure/docker-compose.staging.yml run --rm db-roles
+docker compose --env-file "$STAGING_ENV" -f infrastructure/docker-compose.staging.yml up -d api
+docker compose --env-file "$STAGING_ENV" -f infrastructure/docker-compose.staging.yml run --rm --no-deps nginx nginx -t
+docker compose --env-file "$STAGING_ENV" -f infrastructure/docker-compose.staging.yml up -d nginx
+```
+
+The database is attached to a private network. The API runtime role reads catalog, arrangements, and search and has data privileges in the Identity schema. The migration job owns schema changes and can run `--rebuild-search` to replace the search projection. Verify database recovery by restoring a `pg_dump` into a disposable database and checking migrations, published catalog reads, and search. Roll back by selecting the prior versioned images after checking their schema compatibility.
+
+## Identity activation
+
+Create an environment file at `STAGING_IDENTITY_ENV` and set these configuration names. The certificate files are mounted read-only from `STAGING_IDENTITY_FILES`. The key directory is mounted from `STAGING_KEY_DIRECTORY` and must be writable by the API image user.
+
+| Settings | Staging values |
+| --- | --- |
+| `Identity__Enabled`, `Identity__Issuer`, `Identity__WebOrigin` | `true`, the exact HTTPS API origin, and the exact same-site HTTPS web origin |
+| `Identity__WebClientSecret` | Random confidential-client secret at least 32 characters long |
+| `Identity__NativeRedirectUri`, `Identity__NativeLogoutUri` | `dinaricchords://oauth/callback` and `dinaricchords://oauth/logout` for the Expo spike |
+| `Identity__SigningCertificatePath`, `Identity__EncryptionCertificatePath`, `Identity__CertificatePassword` | Mounted PKCS#12 paths under `/run/identity` and their password from the staging secret store |
+| `Identity__KeyDirectory` | `/var/identity-keys` |
+| `Identity__Smtp__Host`, `Identity__Smtp__Port`, `Identity__Smtp__From`, `Identity__Smtp__User`, `Identity__Smtp__Password` | Staging email relay with STARTTLS and a verified sender |
+| `Identity__RegistrationEnabled` | `true` after mailbox delivery and recovery are verified |
+
+Provision the clients and roles with `docker compose … run --rm migrate --configure-identity` before recreating the API service with identity enabled. Accounts confirm their email and enroll an authenticator through the Identity UI. To enroll the first administrator, set `Identity__AdministratorEmail` in the operator's protected job environment and run `migrate --grant-administrator` after confirmation and authenticator enrollment. Keep previous signing and encryption certificates mounted during token and key rotation using `Identity__PreviousSigningCertificatePath` and `Identity__PreviousEncryptionCertificatePath`. Keep copies of the certificates that protect existing data-protection keys until those keys are retired.
+
+Through Cloudflare, verify TLS, `/health/ready`, public search, direct song HTML, the actual sitemap, a genuine missing-page 404, and cache bypass for account requests. Exercise the web login redirect and cookie callback, a credentialed cross-origin preference update, account verification and recovery, MFA, and native sign-in and logout on an Expo development build. The native adapter and URL scheme are available for the spike. The main Expo configuration still targets web. Use the target's expected catalog size and agreed latency budget for the staging search check. Validate Certbot renewal and reload NGINX after a successful renewal. [Identity decision](../adr/013-first-party-identity.md) · [Search decision](../adr/009-postgresql-search.md)
