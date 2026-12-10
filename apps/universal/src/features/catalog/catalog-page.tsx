@@ -3,28 +3,30 @@ import Head from 'expo-router/head';
 import { Pressable, Text, View } from 'react-native';
 
 import { PublicPage } from '../../components/public-page';
+import { useLocale } from '../../localization/locale-provider';
 import { catalogPath, listPublicSongs, publicUrl, songPath } from './catalog';
 
 export default function CatalogPage() {
+  const { messages } = useLocale();
   const songs = listPublicSongs();
 
   return (
     <PublicPage>
       <Head>
-        <title>Katalog pjesama | DinaricChords</title>
-        <meta name="description" content="Pronađi tekst i akorde u DinaricChords katalogu pjesama." />
+        <title>{`${messages.catalog} | DinaricChords`}</title>
+        <meta name="description" content={messages.catalogDescription} />
         <link rel="canonical" href={publicUrl(catalogPath)} />
       </Head>
 
       <View className="mb-7 gap-2 sm:mb-9">
         <Text role="heading" aria-level={1} className="text-4xl font-bold leading-tight tracking-tight text-ink sm:text-6xl">
-          Pjesme
+          {messages.songs}
         </Text>
-        <Text className="text-base text-muted sm:text-lg">Tekstovi i akordi za sviranje.</Text>
+        <Text className="text-base text-muted sm:text-lg">{messages.catalogIntro}</Text>
       </View>
 
       {songs.length === 0 ? (
-        <Text className="text-muted">Trenutno nema objavljenih pjesama.</Text>
+        <Text className="text-muted">{messages.noSongs}</Text>
       ) : (
         <View role="list" className="gap-3">
           {songs.map((song) => {
@@ -40,7 +42,7 @@ export default function CatalogPage() {
                       <Text className="text-lg font-semibold text-ink sm:text-xl">{song.title}</Text>
                       <Text className="text-sm text-muted">{song.artist}</Text>
                     </View>
-                    <Text accessibilityLabel={`Tonalitet ${song.originalKey}`} className="rounded-md bg-accent-panel px-2.5 py-1.5 font-mono text-sm font-semibold text-accent">
+                    <Text accessibilityLabel={messages.keyLabel(song.originalKey)} className="rounded-md bg-accent-panel px-2.5 py-1.5 font-mono text-sm font-semibold text-accent">
                       {song.originalKey}
                     </Text>
                   </Pressable>

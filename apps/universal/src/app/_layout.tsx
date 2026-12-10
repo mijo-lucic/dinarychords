@@ -3,11 +3,14 @@ import '../../global.css';
 import { Slot } from 'expo-router';
 
 import { ThemeProvider } from '../components/theme-control';
+import { LocaleProvider } from '../localization/locale-provider';
 
 export default function RootLayout() {
   return (
-    <ThemeProvider>
-      <Slot />
-    </ThemeProvider>
+    <LocaleProvider>
+      <ThemeProvider>
+        <Slot />
+      </ThemeProvider>
+    </LocaleProvider>
   );
 }

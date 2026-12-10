@@ -3,11 +3,14 @@ import type { PropsWithChildren } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { catalogPath, searchPath } from '../features/catalog/catalog-paths';
+import { LocaleControl } from '../localization/locale-control';
+import { useLocale } from '../localization/locale-provider';
 import { ThemeToggle } from './theme-control';
 
 const siteLogo = require('../../assets/logo.png');
 
 export function PublicPage({ children, wide = false }: PropsWithChildren<{ wide?: boolean }>) {
+  const { messages } = useLocale();
   const width = wide ? 'max-w-[1224px]' : 'max-w-[1040px]';
 
   return (
@@ -35,13 +38,16 @@ export function PublicPage({ children, wide = false }: PropsWithChildren<{ wide?
           <View className="flex-row flex-wrap items-center gap-2">
             <View role="navigation" className="flex-row flex-wrap items-center">
               <Link href={catalogPath} className="rounded px-2 py-3 text-sm font-semibold text-accent web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-accent web:hover:underline">
-                Katalog pjesama
+                {messages.catalog}
               </Link>
               <Link href={searchPath} className="rounded px-2 py-3 text-sm font-semibold text-accent web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:underline">
-                Pretraga
+                {messages.search}
               </Link>
             </View>
-            <ThemeToggle />
+            <View className="flex-row flex-wrap items-center gap-2">
+              <LocaleControl />
+              <ThemeToggle />
+            </View>
           </View>
         </View>
       </View>

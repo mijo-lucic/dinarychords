@@ -3,6 +3,7 @@ import Sun from 'lucide-react-native/icons/sun';
 import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
 import { Pressable } from 'react-native';
 
+import { useLocale } from '../localization/locale-provider';
 import { defaultTheme, themeColors, type Theme } from './theme';
 import { applyTheme, initializeTheme } from './theme-preference';
 
@@ -25,6 +26,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
 }
 
 export function ThemeToggle() {
+  const { messages } = useLocale();
   const context = useContext(ThemeContext);
   if (!context) throw new Error('ThemeToggle requires ThemeProvider.');
 
@@ -34,7 +36,7 @@ export function ThemeToggle() {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={isLight ? 'Tamna tema' : 'Svijetla tema'}
+      accessibilityLabel={isLight ? messages.darkTheme : messages.lightTheme}
       onPress={context.toggleTheme}
       className="h-11 w-11 items-center justify-center rounded-md border border-edge bg-panel active:bg-accent-panel web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:border-accent"
     >

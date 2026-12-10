@@ -2,14 +2,16 @@ import Head from 'expo-router/head';
 import { Text, View } from 'react-native';
 
 import { PublicPage } from '../../components/public-page';
+import { useLocale } from '../../localization/locale-provider';
 import { publicUrl, songPath, type PublicSong } from './catalog';
 import { ChordViewer } from './chord-viewer';
 
 export function SongPage({ song }: { song: PublicSong }) {
+  const { messages } = useLocale();
   const path = songPath(song);
   const url = publicUrl(path);
-  const title = `${song.title} — akordi i tekst | DinaricChords`;
-  const description = `Tekst i akordi za pjesmu „${song.title}” izvođača ${song.artist}.`;
+  const title = `${messages.songTitle(song.title)} | DinaricChords`;
+  const description = messages.songDescription(song.title, song.artist);
 
   return (
     <PublicPage>

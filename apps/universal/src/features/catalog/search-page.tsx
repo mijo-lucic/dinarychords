@@ -5,6 +5,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 
 import { searchCatalog, type SearchHit, type SearchPage as SearchResponse } from '../../../../../packages/api-client/src/catalog';
 import { PublicPage } from '../../components/public-page';
+import { useLocale } from '../../localization/locale-provider';
 import { findPublicSong } from './catalog';
 import { searchPath, songPath } from './catalog-paths';
 
@@ -17,6 +18,7 @@ function searchHref(query: string, page = 1) {
 }
 
 function SearchForm({ query }: { query: string }) {
+  const { messages } = useLocale();
   const router = useRouter();
   const [input, setInput] = useState(query);
 
@@ -27,11 +29,11 @@ function SearchForm({ query }: { query: string }) {
 
   return (
     <View className="gap-2">
-      <Text nativeID="catalog-search-label" className="text-sm font-semibold text-ink">Pjesma ili izvođač</Text>
+      <Text nativeID="catalog-search-label" className="text-sm font-semibold text-ink">{messages.searchInput}</Text>
       <View className="flex-row flex-wrap items-center gap-2">
         <TextInput
           aria-labelledby="catalog-search-label"
-          accessibilityLabel="Pjesma ili izvođač"
+          accessibilityLabel={messages.searchInput}
           autoCapitalize="none"
           autoCorrect={false}
           className="min-h-11 min-w-44 flex-1 rounded-lg border border-edge bg-panel px-3 text-base text-ink web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent"
@@ -42,7 +44,7 @@ function SearchForm({ query }: { query: string }) {
           value={input}
         />
         <Pressable accessibilityRole="button" className={buttonClass} onPress={submit}>
-          <Text className="font-semibold text-accent">Pretraži</Text>
+          <Text className="font-semibold text-accent">{messages.searchButton}</Text>
         </Pressable>
       </View>
     </View>
@@ -50,6 +52,7 @@ function SearchForm({ query }: { query: string }) {
 }
 
 function SearchResult({ hit }: { hit: SearchHit }) {
+  const { messages } = useLocale();
   const isSong = hit.kind === 'song';
   const { artistSlug, songSlug, hasPublicArrangement } = hit;
   const chordPath = isSong && hasPublicArrangement && songSlug && findPublicSong(artistSlug, songSlug)
@@ -63,10 +66,10 @@ function SearchResult({ hit }: { hit: SearchHit }) {
       ) : (
         <Text className="text-lg font-semibold text-ink">{hit.title}</Text>
       )}
-      <Text className="text-sm text-muted">{isSong ? hit.artist : 'Izvođač'}</Text>
+      <Text className="text-sm text-muted">{isSong ? hit.artist : messages.artist}</Text>
       {isSong && !chordPath && (
         <Text className="text-sm text-muted">
-          {hasPublicArrangement ? 'Akordi su objavljeni i čekaju osvježavanje kataloga.' : 'Akordi još nisu objavljeni.'}
+          {hasPublicArrangement ? messages.chordsPending : messages.chordsUnpublished}
         </Text>
       )}
     </View>
@@ -76,6 +79,7 @@ function SearchResult({ hit }: { hit: SearchHit }) {
 type ResultsState = { status: 'loading' | 'error' | 'invalid' } | { status: 'ready'; results: SearchResponse };
 
 function SearchResults({ query, page }: { query: string; page: number }) {
+  const { messages, formatInteger } = useLocale();
   const [state, setState] = useState<ResultsState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -114,7 +118,7 @@ function SearchResults({ query, page }: { query: string; page: number }) {
     return (
       <View className="gap-4">
         <Text role="status" className="text-muted">
-          {items.length ? `Rezultati za „${query}”` : `Nema rezultata za „${query}”.`}
+          {items.length ? messages.searchResults(query) : messages.noSearchResults(query)}
         </Text>
         {items.length > 0 && (
           <View role="list" className="gap-3">
@@ -122,10 +126,10 @@ function SearchResults({ query, page }: { query: string; page: number }) {
           </View>
         )}
         {(page > 1 || nextPage !== null) && (
-          <View role="navigation" aria-label="Stranice rezultata" className="flex-row flex-wrap items-center gap-4">
-            {page > 1 && <Link href={searchHref(query, page - 1)} className={`${linkClass} py-2`}>Prethodna stranica</Link>}
-            <Text className="text-sm text-muted">Stranica {page}</Text>
-            {nextPage !== null && <Link href={searchHref(query, nextPage)} className={`${linkClass} py-2`}>Sljedeća stranica</Link>}
+          <View role="navigation" aria-label={messages.resultPages} className="flex-row flex-wrap items-center gap-4">
+            {page > 1 && <Link href={searchHref(query, page - 1)} className={`${linkClass} py-2`}>{messages.previousPage}</Link>}
+            <Text className="text-sm text-muted">{messages.pageNumber(formatInteger(page))}</Text>
+            {nextPage !== null && <Link href={searchHref(query, nextPage)} className={`${linkClass} py-2`}>{messages.nextPage}</Link>}
           </View>
         )}
       </View>
@@ -135,9 +139,9 @@ function SearchResults({ query, page }: { query: string; page: number }) {
   if (state.status === 'error') {
     return (
       <View className="gap-2">
-        <Text role="status" className="text-muted">Pretraga trenutno nije dostupna.</Text>
+        <Text role="status" className="text-muted">{messages.searchUnavailable}</Text>
         <Pressable accessibilityRole="button" className={`${buttonClass} self-start`} onPress={retry}>
-          <Text className="font-semibold text-accent">Pokušaj ponovo</Text>
+          <Text className="font-semibold text-accent">{messages.retry}</Text>
         </Pressable>
       </View>
     );
@@ -145,30 +149,37 @@ function SearchResults({ query, page }: { query: string; page: number }) {
 
   return (
     <Text role="status" className="text-muted">
-      {state.status === 'loading' ? 'Pretražujemo katalog…' : 'Provjeri pojam za pretragu i broj stranice.'}
+      {state.status === 'loading' ? messages.searching : messages.invalidSearch}
     </Text>
   );
 }
 
 export default function SearchPage() {
+  const { messages, formatInteger } = useLocale();
   const params = useLocalSearchParams<{ q?: string; page?: string }>();
-  const query = typeof params.q === 'string' ? params.q.trim() : '';
+  const [hydrated, setHydrated] = useState(false);
+  const query = hydrated && typeof params.q === 'string' ? params.q.trim() : '';
   const requestedPage = Number(params.page ?? 1);
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+
+  useEffect(() => {
+    // Static export has no query string, so read it after the initial render.
+    setHydrated(true);
+  }, []);
 
   return (
     <PublicPage>
       <Head>
-        <title>Pretraga | DinaricChords</title>
+        <title>{`${messages.search} | DinaricChords`}</title>
         <meta name="robots" content="noindex,follow" />
       </Head>
       <View className="gap-5">
         <Text role="heading" aria-level={1} className="text-4xl font-bold leading-tight tracking-tight text-ink sm:text-6xl">
-          Pretraga
+          {messages.search}
         </Text>
         <SearchForm key={query} query={query} />
         {query !== '' && (query.length > maxQueryLength || query.includes('\0') ? (
-          <Text role="status" className="text-muted">Unesi ispravan pojam do {maxQueryLength} znakova.</Text>
+          <Text role="status" className="text-muted">{messages.searchLength(formatInteger(maxQueryLength))}</Text>
         ) : (
           <SearchResults key={JSON.stringify([query, page])} query={query} page={page} />
         ))}

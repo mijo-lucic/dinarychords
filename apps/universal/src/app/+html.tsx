@@ -2,6 +2,7 @@ import { ScrollViewStyleReset } from 'expo-router/html';
 import type { PropsWithChildren } from 'react';
 
 import { defaultTheme, themeColors, themeStorageKey } from '../components/theme';
+import { defaultLocale } from '../localization/locales';
 
 // Restore the saved theme before the browser paints the static page.
 const restoreTheme = `
@@ -15,7 +16,7 @@ const restoreTheme = `
 
 export default function RootHtml({ children }: PropsWithChildren) {
   return (
-    <html lang="bs" suppressHydrationWarning>
+    <html lang={defaultLocale} suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />

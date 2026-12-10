@@ -11,25 +11,25 @@ import Users from 'lucide-react-native/icons/users';
 import { Image, Pressable, Text, View } from 'react-native';
 
 import { PublicPage } from '../../components/public-page';
+import { useLocale } from '../../localization/locale-provider';
 import { catalogPath, publicUrl, searchPath } from '../catalog/catalog-paths';
 
 const heroImage = require('../../../assets/acoustic-hero.jpg');
 const registrationPath = '/Identity/Account/Register';
 const identityOrigin = process.env.EXPO_PUBLIC_IDENTITY_ORIGIN;
 const registrationUrl = identityOrigin ? new URL(registrationPath, identityOrigin).href : publicUrl(registrationPath);
-const description = 'Tekstovi, akordi i aranžmani za kućnu probu, druženje i sljedeći nastup.';
-
 const sampleStats = [
-  { label: 'Pjesama', value: '1.240', Icon: Music },
-  { label: 'Izvođača', value: '310', Icon: Guitar },
-  { label: 'Aranžmana', value: '1.580', Icon: ListMusic },
-  { label: 'Saradnika', value: '86', Icon: Users },
-];
+  { label: 'songCount', value: 1240, Icon: Music },
+  { label: 'artistCount', value: 310, Icon: Guitar },
+  { label: 'arrangementCount', value: 1580, Icon: ListMusic },
+  { label: 'contributorCount', value: 86, Icon: Users },
+] as const;
 
 const button = 'min-h-[52px] flex-row items-center justify-center gap-2 rounded-xl px-4 sm:gap-3 sm:px-5 web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-4';
 const panel = 'border border-[#ded4c6] bg-panel dark:border-[#344451]';
 
 function LandingHero() {
+  const { messages } = useLocale();
   return (
     <View className="relative overflow-hidden rounded-[24px] bg-[#100c09] sm:min-h-[440px] sm:justify-center sm:rounded-[28px]">
       <View
@@ -43,23 +43,23 @@ function LandingHero() {
       <View className="mt-[168px] gap-5 px-6 pb-8 pt-5 sm:mt-0 sm:px-10 sm:py-14 lg:px-14">
         <View className="flex-row items-center gap-3">
           <View aria-hidden className="h-0.5 w-6 rounded-full bg-[#ffbd72]" />
-          <Text className="text-xs font-bold uppercase tracking-[2px] text-[#ffca89]">Tekstovi i akordi</Text>
+          <Text className="text-xs font-bold uppercase tracking-[2px] text-[#ffca89]">{messages.lyricsAndChords}</Text>
         </View>
         <Text role="heading" aria-level={1} className="text-[38px] font-bold leading-[42px] tracking-[-1.5px] text-[#fff9ee] sm:text-[52px] sm:leading-[54px] sm:tracking-[-2.5px] lg:text-[68px] lg:leading-[69px] lg:tracking-[-3.5px]">
-          Pronađi pjesmu.{"\n"}<Text className="text-[#ffbd72]">Kreni svirati.</Text>
+          {messages.findSong}{"\n"}<Text className="text-[#ffbd72]">{messages.startPlaying}</Text>
         </Text>
-        <Text className="max-w-[340px] text-base leading-6 text-[#efdfd0] sm:text-lg sm:leading-7">{description}</Text>
+        <Text className="max-w-[340px] text-base leading-6 text-[#efdfd0] sm:text-lg sm:leading-7">{messages.homeDescription}</Text>
         <View className="mt-1 flex-row flex-wrap gap-3">
           <Link href={catalogPath} asChild>
             <Pressable className={`${button} bg-[#ffbd72] active:bg-[#ffac54] web:outline-[#ffbd72] web:hover:bg-[#ffd094]`}>
-              <Text className="text-sm font-bold text-[#28170b] sm:text-base">Katalog pjesama</Text>
+              <Text className="text-sm font-bold text-[#28170b] sm:text-base">{messages.catalog}</Text>
               <ArrowRight aria-hidden color="#28170b" size={18} />
             </Pressable>
           </Link>
           <Link href={searchPath} asChild>
             <Pressable className={`${button} border border-[#987a62] bg-[#20150f] active:bg-[#41291a] web:outline-[#ffbd72] web:hover:border-[#ffbd72]`}>
               <Search aria-hidden color="#ffbd72" size={18} />
-              <Text className="text-sm font-semibold text-[#fff9ee] sm:text-base">Pretraga</Text>
+              <Text className="text-sm font-semibold text-[#fff9ee] sm:text-base">{messages.search}</Text>
             </Pressable>
           </Link>
         </View>
@@ -69,13 +69,14 @@ function LandingHero() {
 }
 
 function CatalogStats() {
+  const { messages, formatInteger } = useLocale();
   return (
     <View role="region" aria-labelledby="catalog-stats" className="mt-9 gap-4 sm:mt-11">
       <View className="flex-row flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <Text nativeID="catalog-stats" role="heading" aria-level={2} className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-          Katalog u brojkama
+          {messages.catalogStats}
         </Text>
-        <Text className="text-sm text-muted">Ogledni podaci</Text>
+        <Text className="text-sm text-muted">{messages.sampleData}</Text>
       </View>
       <View role="list" className="flex-row flex-wrap gap-3 md:flex-nowrap md:gap-4">
         {sampleStats.map(({ label, value, Icon }) => (
@@ -84,8 +85,8 @@ function CatalogStats() {
               <Icon color="#b4682c" size={19} strokeWidth={2.2} />
             </View>
             <View className="gap-0.5">
-              <Text className="text-[28px] font-bold leading-8 tracking-tight text-ink sm:text-[34px] sm:leading-9">{value}</Text>
-              <Text className="text-sm font-medium text-muted sm:text-base">{label}</Text>
+              <Text className="text-[28px] font-bold leading-8 tracking-tight text-ink sm:text-[34px] sm:leading-9">{formatInteger(value)}</Text>
+              <Text className="text-sm font-medium text-muted sm:text-base">{messages[label]}</Text>
             </View>
           </View>
         ))}
@@ -95,6 +96,7 @@ function CatalogStats() {
 }
 
 function ContributionCard() {
+  const { messages } = useLocale();
   return (
     <View role="region" aria-labelledby="contribution-title" className={`${panel} gap-4 rounded-[22px] p-6 sm:p-8 lg:flex-1`}>
       <View aria-hidden className="h-11 w-11 items-center justify-center rounded-xl bg-accent-panel">
@@ -102,15 +104,15 @@ function ContributionCard() {
       </View>
       <View className="gap-2">
         <Text nativeID="contribution-title" role="heading" aria-level={2} className="text-[29px] font-bold leading-[33px] tracking-tight text-ink">
-          Dodaj svoju pjesmu
+          {messages.addSong}
         </Text>
         <Text className="max-w-[370px] text-base leading-6 text-muted">
-          Otvori račun i pripremi svoje pjesme i aranžmane. Slanje doprinosa u katalog stiže uskoro.
+          {messages.contributeDescription}
         </Text>
       </View>
       <Link href={registrationUrl} asChild>
         <Pressable className={`${button} mt-1 self-start bg-[#803d16] active:bg-[#703413] web:outline-accent web:hover:bg-[#68300f]`}>
-          <Text className="text-base font-bold text-white">Otvori račun</Text>
+          <Text className="text-base font-bold text-white">{messages.createAccount}</Text>
           <ArrowRight aria-hidden color="#ffffff" size={18} />
         </Pressable>
       </Link>
@@ -141,6 +143,7 @@ function PhonePreview() {
 }
 
 function MobileAppsBanner() {
+  const { messages } = useLocale();
   return (
     <View role="region" aria-labelledby="apps-title" className="relative overflow-hidden rounded-[22px] bg-[#211b17] lg:flex-[1.25]">
       <View aria-hidden className="absolute -bottom-40 -right-20 hidden h-[380px] w-[380px] rounded-full border border-[#60442e] sm:flex" />
@@ -150,14 +153,14 @@ function MobileAppsBanner() {
           <View aria-hidden className="h-11 w-11 items-center justify-center rounded-xl bg-[#433125]">
             <Smartphone color="#ffbd72" size={21} />
           </View>
-          <Text className="text-xs font-bold uppercase tracking-[1.5px] text-[#ffca89]">Aplikacije stižu uskoro</Text>
+          <Text className="text-xs font-bold uppercase tracking-[1.5px] text-[#ffca89]">{messages.appsComing}</Text>
         </View>
         <View className="gap-2">
           <Text nativeID="apps-title" role="heading" aria-level={2} className="text-[29px] font-bold leading-[33px] tracking-tight text-[#fff9ee]">
-            Sviraj bez reklama.
+            {messages.playAdFree}
           </Text>
           <Text className="max-w-[360px] text-base leading-6 text-[#edddce]">
-            Tekstovi i akordi koje je lako pratiti dok sviraš, bilo na probi ili na pozornici.
+            {messages.appsDescription}
           </Text>
         </View>
         <View className="mt-1 flex-row flex-wrap gap-2">
@@ -171,11 +174,12 @@ function MobileAppsBanner() {
 }
 
 export default function LandingPage() {
+  const { messages } = useLocale();
   return (
     <PublicPage wide>
       <Head>
-        <title>DinaricChords | Tekstovi i akordi za sviranje</title>
-        <meta name="description" content={description} />
+        <title>{`DinaricChords | ${messages.homeTitle}`}</title>
+        <meta name="description" content={messages.homeDescription} />
         <link rel="canonical" href={publicUrl('/')} />
       </Head>
 
