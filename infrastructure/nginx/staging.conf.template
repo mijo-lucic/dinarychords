@@ -16,7 +16,7 @@ server {
     ssl_certificate /etc/letsencrypt/live/${STAGING_CERT_NAME}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${STAGING_CERT_NAME}/privkey.pem;
     root /usr/share/nginx/html;
-    location = /api/v1/search {
+    location ~ ^/api/v1/(search|songs)(/|$) {
         proxy_pass http://api:8080;
         proxy_set_header Host ${STAGING_API_HOST};
         proxy_set_header X-Forwarded-For $remote_addr;

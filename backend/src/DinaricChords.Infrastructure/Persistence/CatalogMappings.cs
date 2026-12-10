@@ -1,4 +1,5 @@
 using DinaricChords.Catalog.Domain;
+using DinaricChords.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace DinaricChords.Infrastructure.Persistence;
@@ -39,6 +40,20 @@ internal static class CatalogMappings
             entity.Property(alias => alias.Name).HasColumnName("name").HasMaxLength(200);
             entity.HasIndex(alias => new { alias.ArtistId, alias.Name }).IsUnique();
             entity.HasOne<Artist>().WithMany().HasForeignKey(alias => alias.ArtistId);
+        });
+
+        modelBuilder.Entity<SongSubmission>(entity =>
+        {
+            entity.ToTable("song_submissions", "catalog");
+            entity.Property(row => row.Id).ValueGeneratedNever();
+            entity.Property(row => row.Artist).HasMaxLength(200);
+            entity.Property(row => row.Title).HasMaxLength(250);
+            entity.Property(row => row.OriginalKey).HasMaxLength(32);
+            entity.Property(row => row.Status).HasConversion<string>().HasMaxLength(16).IsConcurrencyToken();
+            entity.HasIndex(row => new { row.Status, row.SubmittedAt, row.Id });
+            entity.HasOne<AccountUser>().WithMany().HasForeignKey(row => row.ContributorId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<AccountUser>().WithMany().HasForeignKey(row => row.ReviewerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Song>().WithMany().HasForeignKey(row => row.SongId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

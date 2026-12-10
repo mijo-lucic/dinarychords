@@ -44,19 +44,22 @@ internal sealed class AccountSessions(UserManager<AccountUser> users, IOpenIddic
 
     internal static string Stamp(AccountUser user) => Convert.ToHexString(
         SHA256.HashData(Encoding.UTF8.GetBytes(user.SecurityStamp ?? string.Empty)));
+
+    internal async Task<bool> HasRoleAsync(ClaimsPrincipal principal, AccountUser user, string role, bool requireMfa = false) =>
+        principal.IsInRole(role) && await users.IsInRoleAsync(user, role)
+        && (!requireMfa || (principal.HasClaim(AccountPolicies.AssuranceClaim, "mfa") && await users.GetTwoFactorEnabledAsync(user)));
 }
 
 internal sealed record ActiveAccountRequirement(string? Role, bool RequireMfa) : IAuthorizationRequirement;
 
-internal sealed class ActiveAccountHandler(AccountSessions sessions, UserManager<AccountUser> users)
+internal sealed class ActiveAccountHandler(AccountSessions sessions)
     : AuthorizationHandler<ActiveAccountRequirement>
 {
     protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, ActiveAccountRequirement requirement)
     {
         var cancellationToken = (context.Resource as HttpContext)?.RequestAborted ?? CancellationToken.None;
         if (await sessions.FindActiveAsync(context.User, cancellationToken) is { } user
-            && (requirement.Role is null || (context.User.IsInRole(requirement.Role) && await users.IsInRoleAsync(user, requirement.Role)))
-            && (!requirement.RequireMfa || (context.User.HasClaim(AccountPolicies.AssuranceClaim, "mfa") && await users.GetTwoFactorEnabledAsync(user))))
+            && (requirement.Role is null || await sessions.HasRoleAsync(context.User, user, requirement.Role, requirement.RequireMfa)))
         {
             context.Succeed(requirement);
         }

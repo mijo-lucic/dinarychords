@@ -7,7 +7,7 @@ import { searchCatalog, type SearchHit, type SearchPage as SearchResponse } from
 import { PublicPage } from '../../components/public-page';
 import { useLocale } from '../../localization/locale-provider';
 import { findPublicSong } from './catalog';
-import { searchPath, songPath } from './catalog-paths';
+import { liveSongPath, searchPath, songPath } from './catalog-paths';
 
 const maxQueryLength = 120;
 const buttonClass = 'min-h-11 items-center justify-center rounded-lg border border-edge bg-panel px-4 active:bg-accent-panel web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:border-accent';
@@ -55,8 +55,8 @@ function SearchResult({ hit }: { hit: SearchHit }) {
   const { messages } = useLocale();
   const isSong = hit.kind === 'song';
   const { artistSlug, songSlug, hasPublicArrangement } = hit;
-  const chordPath = isSong && hasPublicArrangement && songSlug && findPublicSong(artistSlug, songSlug)
-    ? songPath({ artistSlug, songSlug })
+  const chordPath = isSong && hasPublicArrangement
+    ? songSlug && findPublicSong(artistSlug, songSlug) ? songPath({ artistSlug, songSlug }) : liveSongPath(hit.id)
     : undefined;
 
   return (
@@ -69,7 +69,7 @@ function SearchResult({ hit }: { hit: SearchHit }) {
       <Text className="text-sm text-muted">{isSong ? hit.artist : messages.artist}</Text>
       {isSong && !chordPath && (
         <Text className="text-sm text-muted">
-          {hasPublicArrangement ? messages.chordsPending : messages.chordsUnpublished}
+          {messages.chordsUnpublished}
         </Text>
       )}
     </View>

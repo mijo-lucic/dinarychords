@@ -15,6 +15,7 @@ public static class StorageRegistration
     {
         services.AddDbContext<DinaricChordsDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<ICatalogQueries, CatalogQueries>();
+        services.AddScoped<ISongSubmissions, SongSubmissions>();
         services.AddScoped<IArrangementQueries, ArrangementQueries>();
         services.AddScoped<ISearchQueries, SearchQueries>();
         services.AddHealthChecks().AddCheck<CatalogDatabaseHealthCheck>("postgresql", tags: [ReadinessTag]);

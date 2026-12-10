@@ -1,10 +1,11 @@
 # Staging release for search and identity
 
-Build deployable images from the repository root. Use the same immutable API image for the standalone migration job and the running service. Publish the API for the read-only increment first, then use its staging origin for the static Expo export.
+Build deployable images from the repository root. Use the same immutable API image for the standalone migration job and the running service. Publish the API first, then use its staging origin for the static Expo export.
 
 ```sh
 docker build -f infrastructure/docker/Dockerfile.api -t "$STAGING_API_IMAGE" .
 REQUIRE_CATALOG_API=1 CATALOG_API_URL="https://$STAGING_API_HOST" \
+  EXPO_PUBLIC_WEB_ORIGIN="https://$STAGING_WEB_HOST" \
   EXPO_PUBLIC_IDENTITY_ORIGIN="https://$STAGING_API_HOST" pnpm build:web
 docker build -f infrastructure/docker/Dockerfile.web -t "$STAGING_WEB_IMAGE" .
 ```
@@ -29,7 +30,7 @@ docker compose --env-file "$STAGING_ENV" -f infrastructure/docker-compose.stagin
 docker compose --env-file "$STAGING_ENV" -f infrastructure/docker-compose.staging.yml up -d nginx
 ```
 
-The database is attached to a private network. The API runtime role reads catalog, arrangements, and search and has data privileges in the Identity schema. The migration job owns schema changes and can run `--rebuild-search` to replace the search projection. Verify database recovery by restoring a `pg_dump` into a disposable database and checking migrations, published catalog reads, and search. Roll back by selecting the prior versioned images after checking their schema compatibility.
+The database is attached to a private network. After the migration, `db-roles` gives the API runtime role write access to the submissions table and the insert permissions used by publication. Search triggers update the live search projection in the publication transaction. The migration job owns schema changes and can run `--rebuild-search` to replace the search projection. Verify database recovery by restoring a `pg_dump` into a disposable database and checking migrations, published catalog reads, and search. Roll back by selecting the prior versioned images after checking their schema compatibility.
 
 ## Identity activation
 
@@ -45,6 +46,8 @@ Create an environment file at `STAGING_IDENTITY_ENV` and set these configuration
 | `Identity__Smtp__Host`, `Identity__Smtp__Port`, `Identity__Smtp__From`, `Identity__Smtp__User`, `Identity__Smtp__Password` | Staging email relay with STARTTLS and a verified sender |
 | `Identity__RegistrationEnabled` | `true` after mailbox delivery and recovery are verified |
 
-Provision the clients and roles with `docker compose … run --rm migrate --configure-identity` before recreating the API service with identity enabled. Accounts confirm their email and enroll an authenticator through the Identity UI. To enroll the first administrator, set `Identity__AdministratorEmail` in the operator's protected job environment and run `migrate --grant-administrator` after confirmation and authenticator enrollment. Keep previous signing and encryption certificates mounted during token and key rotation using `Identity__PreviousSigningCertificatePath` and `Identity__PreviousEncryptionCertificatePath`. Keep copies of the certificates that protect existing data-protection keys until those keys are retired.
+Provision the clients and roles with `docker compose … run --rm migrate --configure-identity` before recreating the API service with identity enabled. Accounts confirm their email and may enroll an authenticator in Account settings. To enroll a System Administrator, set `Identity__AdministratorEmail` in the operator's protected job environment and run `migrate --grant-administrator` after confirmation and authenticator enrollment. The operator then signs in with MFA to access `/pregled-prijava`. Existing accounts receive the Musician role on migration and pick up the claim at their next sign-in. Keep previous signing and encryption certificates mounted during token and key rotation using `Identity__PreviousSigningCertificatePath` and `Identity__PreviousEncryptionCertificatePath`. Keep copies of the certificates that protect existing data-protection keys until those keys are retired.
 
-Through Cloudflare, verify TLS, `/health/ready`, public search, direct song HTML, the actual sitemap, a genuine missing-page 404, and cache bypass for account requests. Exercise the web login redirect and cookie callback, a credentialed cross-origin preference update, account verification and recovery, MFA, and native sign-in and logout on an Expo development build. The native adapter and URL scheme are available for the spike. The main Expo configuration still targets web. Use the target's expected catalog size and agreed latency budget for the staging search check. Validate Certbot renewal and reload NGINX after a successful renewal. [Identity decision](../adr/013-first-party-identity.md) · [Search decision](../adr/009-postgresql-search.md)
+With SMTP configured, follow the **Forgot your password?** link from sign-in using a confirmed test account. Verify delivery from the configured sender, a reset link on the HTTPS API origin, sign-in with the new password, and rejection of the used link and old sessions. Reset links expire after 30 minutes and use the persistent Identity data-protection keys.
+
+Through Cloudflare, verify TLS, `/health/ready`, public search, direct song HTML, the actual sitemap, a genuine missing-page 404, and cache bypass for account and submission requests. Exercise the web login callback, email confirmation, logout, and native sign-in and logout on an Expo development build. Submit original or cleared material as a guest, confirm its absence from public reads, then publish it from an MFA administrator session and verify catalog, search, and chord detail immediately. The main Expo configuration still targets web. Use the target's expected catalog size and agreed latency budget for the staging search check. Validate Certbot renewal and reload NGINX after a successful renewal. [Identity decision](../adr/013-first-party-identity.md) · [Catalog submissions](../adr/015-catalog-submissions.md)

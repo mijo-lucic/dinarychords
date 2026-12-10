@@ -29,7 +29,12 @@ pwsh -File infrastructure/scripts/local-up.ps1
 | `https://localhost:8443/api/v1/search?q=fenjeri` | Pretraga kataloga |
 | `https://localhost:8443/session/login` | Prijava kroz lokalni OpenIddict tok |
 | `https://localhost:8443/Identity/Account/Register` | Kreiranje lokalnog korisničkog računa |
+| `https://localhost:8443/racun` i `/odjava` | Prikaz uloga, pristup postavkama računa i odjava |
+| `https://localhost:8443/dodaj-pjesmu` | Slanje pjesme kao gost ili muzičar |
+| `https://localhost:8443/pregled-prijava` | Pregled i objava prijava za administratora s MFA |
 | `http://localhost:8025` | Mailpit inbox za potvrdu računa i obnovu lozinke |
+
+Registracijom se dobija uloga Musician nakon potvrde e-mail adrese. Ulogu System Administrator dodjeljuje operater nakon što korisnik postavi autentifikator. Gost može poslati pjesmu bez računa. Pjesma postaje javna nakon što administrator provjeri pravo na objavu i odobri aranžman. [Postupak dodjele uloge i objave](docs/architecture/staging-release.md)
 
 Web i API dijele isto HTTPS porijeklo. Skripta generiše razvojni certifikat u `infrastructure/.local/certificates/localhost.crt` i koristi ga za provjeru tokom izgradnje. Za pristup iz preglednika koristi taj certifikat kao lokalni certifikat od povjerenja. Lokalni Compose projekat zadržava bazu, ključeve sesije i inbox u zasebnim Docker volumenima. Samo NGINX i Mailpit inbox imaju portove na hostu, oba na `127.0.0.1`. Ponovno pokretanje skripte primjenjuje migracije i obnavlja statički export.
 

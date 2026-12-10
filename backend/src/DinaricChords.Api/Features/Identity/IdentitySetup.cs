@@ -1,5 +1,6 @@
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.RateLimiting;
+using DinaricChords.Api.Features.Catalog;
 using DinaricChords.Identity;
 using DinaricChords.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Antiforgery;
@@ -37,8 +38,12 @@ internal static class IdentitySetup
             options.SignIn.RequireConfirmedAccount = true;
             options.User.RequireUniqueEmail = true;
             options.Password.RequiredLength = 12;
+            options.Tokens.PasswordResetTokenProvider = PasswordResetTokens.ProviderName;
             options.Lockout.MaxFailedAccessAttempts = 5;
-        }).AddRoles<IdentityRole<Guid>>().AddEntityFrameworkStores<DinaricChordsDbContext>();
+        }).AddRoles<IdentityRole<Guid>>().AddEntityFrameworkStores<DinaricChordsDbContext>()
+            .AddSignInManager<AccountSignInManager>()
+            .AddTokenProvider<PasswordResetTokens>(PasswordResetTokens.ProviderName);
+        services.AddOptions<PasswordResetTokenOptions>();
         services.ConfigureApplicationCookie(options =>
         {
             options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
@@ -74,6 +79,7 @@ internal static class IdentitySetup
         services.AddAuthorization(options =>
         {
             options.AddPolicy(AccountPolicies.Registered, policy => AccountPolicy(policy));
+            options.AddPolicy(AccountPolicies.Musician, policy => AccountPolicy(policy, AccountPolicies.Musician));
             options.AddPolicy(AccountPolicies.Contributor, policy => AccountPolicy(policy, AccountPolicies.Contributor));
             options.AddPolicy(AccountPolicies.Moderator, policy => AccountPolicy(policy, AccountPolicies.Moderator));
             options.AddPolicy(AccountPolicies.Administrator, policy => AccountPolicy(policy, AccountPolicies.Administrator, requireMfa: true));
@@ -110,6 +116,9 @@ internal static class IdentitySetup
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = 429;
+            options.AddPolicy(SubmissionEndpoints.RateLimitPolicy, context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ =>
+                    new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(10) }));
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
             {
                 var path = context.Request.Path;
@@ -140,11 +149,13 @@ internal static class IdentitySetup
         if (settings.Smtp.IsConfigured)
         {
             services.AddTransient<IEmailSender, SmtpAccountEmail>();
+            services.AddSingleton<PasswordResetMail>();
+            services.AddHostedService(provider => provider.GetRequiredService<PasswordResetMail>());
         }
 
         services.AddCors(options => options.AddPolicy(BrowserCors, policy => policy
             .WithOrigins(frontend.GetLeftPart(UriPartial.Authority)).AllowCredentials()
-            .WithMethods("GET", "PUT", "POST").WithHeaders("Content-Type", "X-CSRF-TOKEN")));
+            .WithMethods("GET", "PUT", "POST").WithHeaders("Authorization", "Content-Type", "X-CSRF-TOKEN")));
         authentication.AddOpenIdConnect(WebOidc, options =>
         {
             options.Authority = issuer.AbsoluteUri;
@@ -183,6 +194,7 @@ internal static class IdentitySetup
                 .SetAuthorizationEndpointUris("/connect/authorize").SetTokenEndpointUris("/connect/token")
                 .SetEndSessionEndpointUris("/connect/logout").SetRevocationEndpointUris("/connect/revocation")
                 .AllowAuthorizationCodeFlow().AllowRefreshTokenFlow().RequireProofKeyForCodeExchange()
+                .DisableAccessTokenEncryption()
                 .UseReferenceRefreshTokens()
                 .SetAccessTokenLifetime(TimeSpan.FromMinutes(15)).SetRefreshTokenLifetime(TimeSpan.FromDays(14));
             var server = options.UseAspNetCore().EnableAuthorizationEndpointPassthrough()

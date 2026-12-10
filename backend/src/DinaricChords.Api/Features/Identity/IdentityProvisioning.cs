@@ -15,7 +15,7 @@ internal static class IdentityProvisioning
         }
 
         var roles = services.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
-        foreach (var name in new[] { AccountPolicies.Contributor, AccountPolicies.Moderator, AccountPolicies.Administrator })
+        foreach (var name in new[] { AccountPolicies.Musician, AccountPolicies.Contributor, AccountPolicies.Moderator, AccountPolicies.Administrator })
         {
             if (!await roles.RoleExistsAsync(name))
             {

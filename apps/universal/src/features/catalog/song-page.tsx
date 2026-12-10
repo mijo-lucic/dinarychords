@@ -6,7 +6,7 @@ import { useLocale } from '../../localization/locale-provider';
 import { publicUrl, songPath, type PublicSong } from './catalog';
 import { ChordViewer } from './chord-viewer';
 
-export function SongPage({ song }: { song: PublicSong }) {
+export function SongPage({ song, live = false }: { song: PublicSong; live?: boolean }) {
   const { messages } = useLocale();
   const path = songPath(song);
   const url = publicUrl(path);
@@ -18,10 +18,10 @@ export function SongPage({ song }: { song: PublicSong }) {
       <Head>
         <title>{title}</title>
         <meta name="description" content={description} />
-        <link rel="canonical" href={url} />
+        {live ? <meta name="robots" content="noindex,follow" /> : <link rel="canonical" href={url} />}
         <meta property="og:title" content={title} />
         <meta property="og:description" content={description} />
-        <meta property="og:url" content={url} />
+        {!live && <meta property="og:url" content={url} />}
       </Head>
 
       <View className="mb-7 gap-2 sm:mb-9">

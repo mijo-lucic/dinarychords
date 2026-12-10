@@ -12,12 +12,10 @@ import { Image, Pressable, Text, View } from 'react-native';
 
 import { PublicPage } from '../../components/public-page';
 import { useLocale } from '../../localization/locale-provider';
+import { useAccountCopy } from '../account/account-copy';
 import { catalogPath, publicUrl, searchPath } from '../catalog/catalog-paths';
 
 const heroImage = require('../../../assets/acoustic-hero.jpg');
-const registrationPath = '/Identity/Account/Register';
-const identityOrigin = process.env.EXPO_PUBLIC_IDENTITY_ORIGIN;
-const registrationUrl = identityOrigin ? new URL(registrationPath, identityOrigin).href : publicUrl(registrationPath);
 const sampleStats = [
   { label: 'songCount', value: 1240, Icon: Music },
   { label: 'artistCount', value: 310, Icon: Guitar },
@@ -97,6 +95,7 @@ function CatalogStats() {
 
 function ContributionCard() {
   const { messages } = useLocale();
+  const copy = useAccountCopy();
   return (
     <View role="region" aria-labelledby="contribution-title" className={`${panel} gap-4 rounded-[22px] p-6 sm:p-8 lg:flex-1`}>
       <View aria-hidden className="h-11 w-11 items-center justify-center rounded-xl bg-accent-panel">
@@ -107,12 +106,12 @@ function ContributionCard() {
           {messages.addSong}
         </Text>
         <Text className="max-w-[370px] text-base leading-6 text-muted">
-          {messages.contributeDescription}
+          {copy.submitIntro}
         </Text>
       </View>
-      <Link href={registrationUrl} asChild>
+      <Link href="/dodaj-pjesmu" asChild>
         <Pressable className={`${button} mt-1 self-start bg-[#803d16] active:bg-[#703413] web:outline-accent web:hover:bg-[#68300f]`}>
-          <Text className="text-base font-bold text-white">{messages.createAccount}</Text>
+          <Text className="text-base font-bold text-white">{copy.submit}</Text>
           <ArrowRight aria-hidden color="#ffffff" size={18} />
         </Pressable>
       </Link>

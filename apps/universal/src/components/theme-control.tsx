@@ -25,22 +25,27 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   return <ThemeContext.Provider value={{ theme, toggleTheme }}>{children}</ThemeContext.Provider>;
 }
 
+export function useTheme() {
+  const context = useContext(ThemeContext);
+  if (!context) throw new Error('useTheme requires ThemeProvider.');
+  return context;
+}
+
 export function ThemeToggle() {
   const { messages } = useLocale();
-  const context = useContext(ThemeContext);
-  if (!context) throw new Error('ThemeToggle requires ThemeProvider.');
+  const { theme, toggleTheme } = useTheme();
 
-  const isLight = context.theme === 'light';
+  const isLight = theme === 'light';
   const Icon = isLight ? Moon : Sun;
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={isLight ? messages.darkTheme : messages.lightTheme}
-      onPress={context.toggleTheme}
+      onPress={toggleTheme}
       className="h-11 w-11 items-center justify-center rounded-md border border-edge bg-panel active:bg-accent-panel web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:border-accent"
     >
-      <Icon aria-hidden color={themeColors[context.theme].accent} size={20} />
+      <Icon aria-hidden color={themeColors[theme].accent} size={20} />
     </Pressable>
   );
 }

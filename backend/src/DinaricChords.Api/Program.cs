@@ -1,9 +1,11 @@
 using System.Net;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using DinaricChords.Api.Features.Arrangements;
 using DinaricChords.Api.Features.Catalog;
 using DinaricChords.Api.Features.Identity;
 using DinaricChords.Api.Features.Search;
+using DinaricChords.Catalog.Domain;
 using DinaricChords.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -32,6 +34,7 @@ if (string.IsNullOrWhiteSpace(connectionString))
 }
 
 builder.Services.AddCatalogStorage(connectionString);
+builder.Services.AddSingleton(TimeProvider.System);
 var identity = builder.AddAccountIdentity();
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 builder.Logging.AddFilter("OpenIddict", LogLevel.Warning);
@@ -51,7 +54,10 @@ if (!string.IsNullOrEmpty(proxy))
     });
 }
 builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
+{
+    options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter<SubmissionStatus>(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+});
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi(AccountOpenApi.Describe);
 
@@ -91,11 +97,23 @@ if (!string.IsNullOrEmpty(proxy))
 }
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-app.UseRateLimiter();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments(SubmissionEndpoints.Path))
+    {
+        context.Response.Headers.CacheControl = "no-store";
+    }
+    await next();
+});
 if (identity.Enabled)
 {
     app.UseWhen(context => context.Request.Path.StartsWithSegments("/api/v1/users")
-        || context.Request.Path.StartsWithSegments("/api/v1/session"), branch => branch.UseCors(IdentitySetup.BrowserCors));
+        || context.Request.Path.StartsWithSegments("/api/v1/session") || context.Request.Path.StartsWithSegments(SubmissionEndpoints.Path),
+        branch => branch.UseCors(IdentitySetup.BrowserCors));
+}
+app.UseRateLimiter();
+if (identity.Enabled)
+{
     app.UseStaticFiles();
     app.Use(async (context, next) =>
     {
@@ -111,6 +129,10 @@ if (identity.Enabled)
             || path.StartsWithSegments("/api/v1/users") || path.StartsWithSegments("/api/v1/session"))
         {
             context.Response.Headers.CacheControl = "no-store";
+        }
+        if (path.StartsWithSegments("/Identity/Account/ResetPassword"))
+        {
+            context.Response.Headers["Referrer-Policy"] = "no-referrer";
         }
         await next();
     });
@@ -138,6 +160,7 @@ v1.MapGroup("/artists").WithTags("Catalog").MapArtistEndpoints();
 v1.MapGroup("/arrangements").WithTags("Arrangements").MapArrangementEndpoints();
 v1.MapGroup("/search").WithTags("Search").MapSearchEndpoints();
 v1.MapAccountEndpoints();
+v1.MapSubmissionEndpoints();
 await app.RunAsync();
 return 0;
 

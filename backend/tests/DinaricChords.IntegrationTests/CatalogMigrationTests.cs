@@ -1,6 +1,8 @@
 using DinaricChords.Arrangements.Domain;
 using DinaricChords.Catalog.Domain;
 using DinaricChords.Infrastructure.Persistence;
+using DinaricChords.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -81,5 +83,20 @@ public sealed class CatalogMigrationTests(PostgreSqlFixture postgres) : IClassFi
         await database.SaveChangesAsync();
         Assert.Equal(alias.Name, await database.Set<ArtistAlias>()
             .Where(existing => existing.ArtistId == artist.Id).Select(existing => existing.Name).SingleAsync());
+    }
+
+    [Fact]
+    public async Task UpgradingIdentityGrantsMusicianToExistingAccounts()
+    {
+        await using var database = await postgres.CreateEmptyDatabaseAsync();
+        await database.Database.GetService<IMigrator>().MigrateAsync("20261129205748_AccountIdentity");
+        var existing = new AccountUser { UserName = "existing@example.invalid", Email = "existing@example.invalid", EmailConfirmed = true };
+        database.Users.Add(existing);
+        await database.SaveChangesAsync();
+
+        await database.Database.MigrateAsync();
+
+        var role = await database.Roles.SingleAsync(row => row.Name == AccountPolicies.Musician);
+        Assert.True(await database.Set<IdentityUserRole<Guid>>().AnyAsync(row => row.RoleId == role.Id && row.UserId == existing.Id));
     }
 }

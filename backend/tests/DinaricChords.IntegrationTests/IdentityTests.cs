@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -7,8 +9,14 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading.Channels;
+using DinaricChords.Api.Features.Catalog;
 using DinaricChords.Api.Features.Identity;
+using DinaricChords.Arrangements.Application;
+using DinaricChords.Catalog.Application;
+using DinaricChords.Catalog.Domain;
 using DinaricChords.Identity;
+using DinaricChords.Search.Application;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -55,6 +63,9 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
         Assert.Equal(HttpStatusCode.Unauthorized, unauthenticated.StatusCode);
         using var registration = await http.GetAsync("/Identity/Account/Register");
         Assert.Equal(HttpStatusCode.NotFound, registration.StatusCode);
+        Assert.DoesNotContain("Forgot your password?", await http.GetStringAsync("/Identity/Account/Login"));
+        using var recovery = await http.GetAsync("/Identity/Account/ForgotPassword");
+        Assert.Equal(HttpStatusCode.NotFound, recovery.StatusCode);
         using var missingPkce = await http.GetAsync(AuthorizationUrl(null));
         Assert.DoesNotContain("code=", missingPkce.Headers.Location?.ToString() ?? "");
         Assert.True((int)missingPkce.StatusCode is 302 or 400);
@@ -63,6 +74,10 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
         Assert.DoesNotContain(new JsonWebToken(passwordsOnly.IdToken).Claims,
             claim => claim.Type == "role" && claim.Value == AccountPolicies.Administrator);
         var tokens = await IssueTokensAsync(http, services, first, mfa: true);
+        var jwt = new JsonWebToken(tokens.AccessToken);
+        Assert.False(jwt.IsEncrypted);
+        Assert.Equal("at+jwt", jwt.Typ);
+        Assert.Contains(IdentitySetup.ApiAudience, jwt.Audiences);
         var principal = new ClaimsPrincipal(new ClaimsIdentity(new JsonWebToken(tokens.IdToken).Claims,
             IdentitySetup.Browser, "name", "role"));
         Assert.True(principal.HasClaim(AccountPolicies.AssuranceClaim, "mfa"), "MFA assurance is missing from the identity token.");
@@ -74,6 +89,8 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
         using var native = await SendAsync(http, HttpMethod.Get, "/api/v1/users/me", bearer: tokens.AccessToken);
         Assert.Equal(HttpStatusCode.OK, native.StatusCode);
         Assert.Equal(first.Id, (await native.Content.ReadFromJsonAsync<AccountProfile>())!.Id);
+        using var identityToken = await SendAsync(http, HttpMethod.Get, "/api/v1/users/me", bearer: tokens.IdToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, identityToken.StatusCode);
 
         var cookie = await CompleteBrowserLoginAsync(http, services, first);
         using var preflight = new HttpRequestMessage(HttpMethod.Options, "/api/v1/users/me/preferences");
@@ -122,6 +139,164 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
     }
 
     [Fact]
+    public async Task GuestSubmissionsBecomePublicOnlyAfterAnAdministratorClearsTheExactArrangement()
+    {
+        await using var database = await postgres.CreateEmptyDatabaseAsync();
+        await database.Database.MigrateAsync();
+        await using var api = new CatalogApiFactory(database.Database.GetConnectionString()!, NewSettings());
+        using var http = api.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false, HandleCookies = false
+        });
+        await using var scope = api.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        await IdentityProvisioning.ConfigureAsync(services, services.GetRequiredService<IdentitySettings>(), development: true);
+        var users = services.GetRequiredService<UserManager<AccountUser>>();
+        var administrator = new AccountUser { UserName = "reviewer@example.invalid", Email = "reviewer@example.invalid", EmailConfirmed = true };
+        Assert.True((await users.CreateAsync(administrator)).Succeeded);
+        Assert.True((await users.AddToRoleAsync(administrator, AccountPolicies.Administrator)).Succeeded);
+        Assert.True((await users.SetTwoFactorEnabledAsync(administrator, true)).Succeeded);
+        var musician = new AccountUser { UserName = "player@example.invalid", Email = "player@example.invalid", EmailConfirmed = true };
+        Assert.True((await users.CreateAsync(musician)).Succeeded);
+        Assert.True((await users.AddToRoleAsync(musician, AccountPolicies.Musician)).Succeeded);
+
+        var input = new NewSongSubmission(Guid.NewGuid(), "Vrtni sastav", "Jantarna svjetlost", "Am", "[Am]Svjetlost u vrtu", true);
+        const string path = SubmissionEndpoints.Path;
+        using var invalid = await http.PostAsJsonAsync(path, input with { RightsAttested = false, ChordPro = "[Am" });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using var forged = await SendAsync(http, HttpMethod.Post, path, bearer: "invalid", body: input);
+        Assert.Equal(HttpStatusCode.Unauthorized, forged.StatusCode);
+        using var submitted = await http.PostAsJsonAsync(path, input);
+        Assert.Equal(HttpStatusCode.OK, submitted.StatusCode);
+        Assert.True(submitted.Headers.CacheControl!.NoStore);
+        Assert.Equal(new SubmissionReceipt(input.Id, SubmissionStatus.Pending, null), await ReadReceiptAsync(submitted));
+        using var retry = await http.PostAsJsonAsync(path, input);
+        Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
+        using var conflicting = await http.PostAsJsonAsync(path, input with { ChordPro = "[C]Druga verzija" });
+        Assert.Equal(HttpStatusCode.Conflict, conflicting.StatusCode);
+        using var anonymousQueue = await http.GetAsync(path);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousQueue.StatusCode);
+        Assert.True(anonymousQueue.Headers.CacheControl!.NoStore);
+
+        var playerToken = (await IssueTokensAsync(http, services, musician, mfa: false)).AccessToken;
+        using var playerSubmission = await SendAsync(http, HttpMethod.Post, path, bearer: playerToken,
+            body: input with { Id = Guid.NewGuid(), Title = "Jutarnji vrt" });
+        Assert.Equal(HttpStatusCode.OK, playerSubmission.StatusCode);
+        using var playerQueue = await SendAsync(http, HttpMethod.Get, path, bearer: playerToken);
+        Assert.Equal(HttpStatusCode.Forbidden, playerQueue.StatusCode);
+        var playerCookie = await CompleteBrowserLoginAsync(http, services, musician);
+        using var missingCsrf = await SendAsync(http, HttpMethod.Post, path, playerCookie, body: input);
+        Assert.Equal(HttpStatusCode.Forbidden, missingCsrf.StatusCode);
+
+        var passwordOnly = (await IssueTokensAsync(http, services, administrator, mfa: false)).AccessToken;
+        using var passwordOnlyQueue = await SendAsync(http, HttpMethod.Get, path, bearer: passwordOnly);
+        Assert.Equal(HttpStatusCode.Forbidden, passwordOnlyQueue.StatusCode);
+        var admin = (await IssueTokensAsync(http, services, administrator, mfa: true)).AccessToken;
+        using var pending = await SendAsync(http, HttpMethod.Get, path, bearer: admin);
+        var page = (await pending.Content.ReadFromJsonAsync<SubmissionPage>())!;
+        Assert.Contains(page.Items, item => item.Id == input.Id && item.IsGuest && item.ChordPro == input.ChordPro);
+        Assert.Contains(page.Items, item => item.Title == "Jutarnji vrt" && !item.IsGuest);
+
+        var searchUrl = $"/api/v1/search?q={Uri.EscapeDataString(input.Title)}";
+        using var before = await http.GetAsync(searchUrl);
+        Assert.Empty((await before.Content.ReadFromJsonAsync<SearchPage>())!.Items);
+        var review = $"{path}/{input.Id}/review";
+        using var unclear = await SendAsync(http, HttpMethod.Put, review, bearer: admin, body: new SubmissionReview("publish", false));
+        Assert.Equal(HttpStatusCode.BadRequest, unclear.StatusCode);
+        using var approval = await SendAsync(http, HttpMethod.Put, review, bearer: admin, body: new SubmissionReview("publish", true));
+        Assert.Equal(HttpStatusCode.OK, approval.StatusCode);
+        var published = await ReadReceiptAsync(approval);
+        Assert.Equal(SubmissionStatus.Published, published.Status);
+        using var repeatedReview = await SendAsync(http, HttpMethod.Put, review, bearer: admin, body: new SubmissionReview("publish", true));
+        Assert.Equal(published, await ReadReceiptAsync(repeatedReview));
+        var songs = await http.GetFromJsonAsync<SongPage>("/api/v1/songs");
+        Assert.Contains(songs!.Items, song => song.Id == published.SongId);
+        var arrangements = await http.GetFromJsonAsync<PublicArrangement[]>($"/api/v1/songs/{published.SongId}/arrangements");
+        Assert.Equal(input.ChordPro, Assert.Single(arrangements!).ChordPro);
+        var results = await http.GetFromJsonAsync<SearchPage>(searchUrl);
+        Assert.Contains(results!.Items, hit => hit.Id == published.SongId && hit.HasPublicArrangement);
+
+        var rejectedItem = Assert.Single(page.Items, item => !item.IsGuest);
+        using var rejection = await SendAsync(http, HttpMethod.Put, $"{path}/{rejectedItem.Id}/review", bearer: admin,
+            body: new SubmissionReview("reject", false));
+        Assert.Equal(new SubmissionReceipt(rejectedItem.Id, SubmissionStatus.Rejected, null), await ReadReceiptAsync(rejection));
+        var after = await http.GetFromJsonAsync<SongPage>("/api/v1/songs");
+        Assert.DoesNotContain(after!.Items, song => song.Title == rejectedItem.Title);
+    }
+
+    private static async Task<SubmissionReceipt> ReadReceiptAsync(HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<SubmissionReceipt>(new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        {
+            Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+        }))!;
+
+    [Fact]
+    public async Task AdministratorCanCompletePasswordAndAuthenticatorSignInThroughTheHostedPages()
+    {
+        await using var database = await postgres.CreateEmptyDatabaseAsync();
+        await database.Database.MigrateAsync();
+        var settings = NewSettings();
+        settings["Identity:AdministratorEmail"] = "operator@example.invalid";
+        await using var api = new CatalogApiFactory(database.Database.GetConnectionString()!, settings);
+        using var http = api.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false
+        });
+        await using var scope = api.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var identity = services.GetRequiredService<IdentitySettings>();
+        await IdentityProvisioning.ConfigureAsync(services, identity, development: true);
+        var users = services.GetRequiredService<UserManager<AccountUser>>();
+        var user = new AccountUser { Email = identity.AdministratorEmail, UserName = identity.AdministratorEmail, EmailConfirmed = true };
+        var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)) + "a!";
+        Assert.True((await users.CreateAsync(user, password)).Succeeded);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => IdentityProvisioning.GrantAdministratorAsync(services, identity));
+        Assert.True((await users.ResetAuthenticatorKeyAsync(user)).Succeeded);
+        Assert.True((await users.SetTwoFactorEnabledAsync(user, true)).Succeeded);
+        await IdentityProvisioning.GrantAdministratorAsync(services, identity);
+
+        using var challenge = await http.GetAsync("/session/login");
+        using var authorize = await http.GetAsync(challenge.Headers.Location!);
+        using var login = await SubmitIdentityFormAsync(http, authorize.Headers.Location!.PathAndQuery,
+            new() { ["Input.Email"] = user.Email!, ["Input.Password"] = password });
+        var codePage = login.Headers.Location!.OriginalString;
+        Assert.Contains("/Account/LoginWith2fa", codePage);
+        Assert.DoesNotContain("Remember this browser", await http.GetStringAsync(codePage));
+        using var secondFactor = await SubmitIdentityFormAsync(http, codePage,
+            new() { ["Code"] = AuthenticatorCode((await users.GetAuthenticatorKeyAsync(user))!), ["RememberMachine"] = "true" });
+        Assert.Equal(HttpStatusCode.Redirect, secondFactor.StatusCode);
+        Assert.DoesNotContain(secondFactor.Headers.GetValues("Set-Cookie"), header => header.StartsWith(".AspNetCore.Identity.TwoFactorRememberMe="));
+        using var code = await http.GetAsync(secondFactor.Headers.Location!);
+        using var callback = await http.GetAsync(code.Headers.Location!);
+        Assert.Equal("https://web.localhost/racun", callback.Headers.Location?.AbsoluteUri);
+        var profile = await http.GetFromJsonAsync<AccountProfile>("/api/v1/users/me");
+        Assert.Contains(AccountPolicies.SystemAdministrator, profile!.Roles);
+        using var queue = await http.GetAsync(SubmissionEndpoints.Path);
+        Assert.Equal(HttpStatusCode.OK, queue.StatusCode);
+    }
+
+    private static string AuthenticatorCode(string base32)
+    {
+        const string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+        var key = new List<byte>();
+        var window = 0;
+        var bits = 0;
+        foreach (var character in base32)
+        {
+            window = (window << 5) | alphabet.IndexOf(character);
+            bits += 5;
+            if (bits < 8) continue;
+            bits -= 8;
+            key.Add((byte)(window >> bits));
+        }
+        Span<byte> counter = stackalloc byte[8];
+        BinaryPrimitives.WriteInt64BigEndian(counter, DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 30);
+        var digest = HMACSHA1.HashData(key.ToArray(), counter);
+        var value = BinaryPrimitives.ReadInt32BigEndian(digest.AsSpan(digest[^1] & 15)) & int.MaxValue;
+        return (value % 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
+    }
+
+    [Fact]
     public async Task IdentityPagesConfirmEmailAndRecoverTheAccountWithDeliveredLinks()
     {
         await using var database = await postgres.CreateEmptyDatabaseAsync();
@@ -140,36 +315,159 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
         const string email = "new@example.invalid";
         var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)) + "a!";
         var resetPassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)) + "z!";
+        const string forgot = "/Identity/Account/ForgotPassword";
+        const string resetPath = "/Identity/Account/ResetPassword";
+        Assert.Contains($"href=\"{forgot}\"", await http.GetStringAsync("/Identity/Account/Login"));
         using var register = await SubmitIdentityFormAsync(http, "/Identity/Account/Register", new()
         {
-            ["Input.Email"] = email, ["Input.Password"] = password, ["Input.ConfirmPassword"] = password
+            ["Input.Email"] = email, ["Input.Password"] = password, ["Input.ConfirmPassword"] = password,
+            ["Input.Role"] = AccountPolicies.Administrator
         });
         Assert.Equal(HttpStatusCode.Redirect, register.StatusCode);
-        Assert.Equal(email, mail.Recipient);
         await using (var scope = api.Services.CreateAsyncScope())
         {
             var users = scope.ServiceProvider.GetRequiredService<UserManager<AccountUser>>();
-            Assert.False(await users.IsEmailConfirmedAsync((await users.FindByEmailAsync(email))!));
+            var registered = (await users.FindByEmailAsync(email))!;
+            Assert.False(await users.IsEmailConfirmedAsync(registered));
+            Assert.Equal([AccountPolicies.Musician], await users.GetRolesAsync(registered));
         }
 
-        using var confirmation = await http.GetAsync(mail.Link("ConfirmEmail"));
+        var credentials = new Dictionary<string, string> { ["Input.Email"] = email, ["Input.Password"] = password };
+        using var premature = await SubmitIdentityFormAsync(http, "/Identity/Account/Login", credentials);
+        Assert.Equal(HttpStatusCode.OK, premature.StatusCode);
+        Assert.Contains("Unable to sign in", await premature.Content.ReadAsStringAsync());
+        using var confirmation = await http.GetAsync(await mail.NextLinkAsync("ConfirmEmail", email));
         Assert.Equal(HttpStatusCode.OK, confirmation.StatusCode);
-        using var request = await SubmitIdentityFormAsync(http, "/Identity/Account/ForgotPassword", new() { ["Input.Email"] = email });
-        Assert.Equal(HttpStatusCode.Redirect, request.StatusCode);
-        var resetLink = mail.Link("ResetPassword");
-        var page = await http.GetStringAsync(resetLink);
-        using var reset = await SubmitIdentityFormAsync(http, resetLink, new()
+        using var login = await SubmitIdentityFormAsync(http, "/Identity/Account/Login?returnUrl=https%3A%2F%2Fexample.invalid", credentials);
+        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
+        Assert.Equal("/session/login", login.Headers.Location?.OriginalString);
+
+        using var sessionHttp = api.CreateClient(new WebApplicationFactoryClientOptions
         {
-            ["Input.Email"] = email, ["Input.Code"] = HiddenValue(page, "Input.Code"),
-            ["Input.Password"] = resetPassword, ["Input.ConfirmPassword"] = resetPassword
+            BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false, HandleCookies = false
         });
+        string browserCookie;
+        (string AccessToken, string IdToken, string RefreshToken) nativeTokens;
+        await using (var scope = api.Services.CreateAsyncScope())
+        {
+            var services = scope.ServiceProvider;
+            await IdentityProvisioning.ConfigureAsync(services, services.GetRequiredService<IdentitySettings>(), development: true);
+            var users = services.GetRequiredService<UserManager<AccountUser>>();
+            var unconfirmed = new AccountUser { Email = "pending@example.invalid", UserName = "pending@example.invalid" };
+            var other = new AccountUser { Email = "other@example.invalid", UserName = "other@example.invalid", EmailConfirmed = true };
+            Assert.True((await users.CreateAsync(unconfirmed)).Succeeded);
+            Assert.True((await users.CreateAsync(other, password)).Succeeded);
+            var user = (await users.FindByEmailAsync(email))!;
+            browserCookie = await CompleteBrowserLoginAsync(sessionHttp, services, user);
+            nativeTokens = await IssueTokensAsync(sessionHttp, services, user, mfa: false);
+            Assert.Equal(TimeSpan.FromMinutes(30), services.GetRequiredService<IOptions<PasswordResetTokenOptions>>().Value.TokenLifespan);
+        }
+
+        using var unprotected = await http.PostAsync(forgot, new FormUrlEncodedContent(new Dictionary<string, string> { ["Input.Email"] = email }));
+        Assert.Equal(HttpStatusCode.BadRequest, unprotected.StatusCode);
+        using var unknown = await SubmitIdentityFormAsync(http, forgot, new() { ["Input.Email"] = "unknown@example.invalid" });
+        using var unconfirmedRequest = await SubmitIdentityFormAsync(http, forgot, new() { ["Input.Email"] = "pending@example.invalid" });
+        using var recoveryRequest = new HttpRequestMessage(HttpMethod.Post, forgot);
+        recoveryRequest.Headers.Host = "other-origin.example.invalid";
+        recoveryRequest.Content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Input.Email"] = email,
+            ["__RequestVerificationToken"] = HiddenValue(await http.GetStringAsync(forgot), "__RequestVerificationToken")
+        });
+        using var request = await http.SendAsync(recoveryRequest);
+        Assert.Equal(HttpStatusCode.Redirect, request.StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, unknown.StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, unconfirmedRequest.StatusCode);
+        Assert.Equal(request.Headers.Location, unknown.Headers.Location);
+        Assert.Equal(request.Headers.Location, unconfirmedRequest.Headers.Location);
+        Assert.Contains("If there’s a confirmed account", await http.GetStringAsync(request.Headers.Location));
+        var resetLink = await mail.NextLinkAsync("ResetPassword", email);
+        Assert.DoesNotContain(email, resetLink);
+        using var resetPage = await http.GetAsync(resetLink);
+        Assert.True(resetPage.Headers.CacheControl!.NoStore);
+        Assert.Equal("no-referrer", Assert.Single(resetPage.Headers.GetValues("Referrer-Policy")));
+        var page = await resetPage.Content.ReadAsStringAsync();
+        Assert.Contains($"action=\"{resetPath}\"", page);
+        var resetFields = new Dictionary<string, string>
+        {
+            ["Input.Email"] = "other@example.invalid", ["Input.Code"] = HiddenValue(page, "Input.Code"),
+            ["__RequestVerificationToken"] = HiddenValue(page, "__RequestVerificationToken"),
+            ["Input.Password"] = resetPassword, ["Input.ConfirmPassword"] = resetPassword
+        };
+        using var wrongAccount = await http.PostAsync(resetPath, new FormUrlEncodedContent(resetFields));
+        Assert.Contains("invalid or has expired", await wrongAccount.Content.ReadAsStringAsync());
+        resetFields["Input.Email"] = email;
+        resetFields["Input.ConfirmPassword"] = password;
+        using var unmatched = await http.PostAsync(resetPath, new FormUrlEncodedContent(resetFields));
+        Assert.Equal(HttpStatusCode.OK, unmatched.StatusCode);
+        resetFields["Input.ConfirmPassword"] = resetPassword;
+        using var reset = await http.PostAsync(resetPath, new FormUrlEncodedContent(resetFields));
         Assert.Equal(HttpStatusCode.Redirect, reset.StatusCode);
+        Assert.Equal("/Identity/Account/ResetPasswordConfirmation", reset.Headers.Location?.OriginalString);
+        Assert.Contains("Your password has been reset", await http.GetStringAsync(reset.Headers.Location));
+        using var replay = await http.PostAsync(resetPath, new FormUrlEncodedContent(resetFields));
+        Assert.Contains("invalid or has expired", await replay.Content.ReadAsStringAsync());
+        using var revokedBrowser = await SendAsync(sessionHttp, HttpMethod.Get, "/api/v1/users/me", browserCookie);
+        Assert.Equal(HttpStatusCode.Forbidden, revokedBrowser.StatusCode);
+        using var revokedBearer = await SendAsync(sessionHttp, HttpMethod.Get, "/api/v1/users/me", bearer: nativeTokens.AccessToken);
+        Assert.Equal(HttpStatusCode.Forbidden, revokedBearer.StatusCode);
+        using var revokedRefresh = await sessionHttp.PostAsync("/connect/token", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "refresh_token", ["client_id"] = IdentitySetup.NativeClient, ["refresh_token"] = nativeTokens.RefreshToken
+        }));
+        Assert.Equal(HttpStatusCode.BadRequest, revokedRefresh.StatusCode);
+
+        using var oldLogin = await SubmitIdentityFormAsync(http, "/Identity/Account/Login", credentials);
+        Assert.Equal(HttpStatusCode.OK, oldLogin.StatusCode);
+        Assert.Contains("Unable to sign in", await oldLogin.Content.ReadAsStringAsync());
+        credentials["Input.Password"] = resetPassword;
+        using var newLogin = await SubmitIdentityFormAsync(http, "/Identity/Account/Login", credentials);
+        Assert.Equal(HttpStatusCode.Redirect, newLogin.StatusCode);
+        Assert.Equal("/session/login", newLogin.Headers.Location?.OriginalString);
+
         await using var check = api.Services.CreateAsyncScope();
         var manager = check.ServiceProvider.GetRequiredService<UserManager<AccountUser>>();
         var account = (await manager.FindByEmailAsync(email))!;
         Assert.True(await manager.IsEmailConfirmedAsync(account));
         Assert.True(await manager.CheckPasswordAsync(account, resetPassword));
         Assert.False(await manager.CheckPasswordAsync(account, password));
+    }
+
+    [Fact]
+    public async Task AnExpiredPasswordResetLinkCannotChangeTheAccountPassword()
+    {
+        await using var database = await postgres.CreateEmptyDatabaseAsync();
+        await database.Database.MigrateAsync();
+        var settings = NewSettings();
+        settings["Identity:Smtp:Host"] = "mail.example.invalid";
+        settings["Identity:Smtp:From"] = "account@example.invalid";
+        var mail = new TestEmailSender();
+        await using var api = new CatalogApiFactory(database.Database.GetConnectionString()!, settings, services =>
+        {
+            services.AddSingleton<IEmailSender>(mail);
+            services.Configure<PasswordResetTokenOptions>(options => options.TokenLifespan = TimeSpan.FromSeconds(-1));
+        });
+        using var http = api.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        const string email = "expired@example.invalid";
+        await using var scope = api.Services.CreateAsyncScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AccountUser>>();
+        var account = new AccountUser { Email = email, UserName = email, EmailConfirmed = true };
+        Assert.True((await users.CreateAsync(account)).Succeeded);
+
+        using var request = await SubmitIdentityFormAsync(http, "/Identity/Account/ForgotPassword", new() { ["Input.Email"] = email });
+        Assert.Equal(HttpStatusCode.Redirect, request.StatusCode);
+        var link = await mail.NextLinkAsync("ResetPassword", email);
+        var html = await http.GetStringAsync(link);
+        var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)) + "a!";
+        using var reset = await http.PostAsync("/Identity/Account/ResetPassword", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Input.Email"] = email, ["Input.Code"] = HiddenValue(html, "Input.Code"),
+            ["__RequestVerificationToken"] = HiddenValue(html, "__RequestVerificationToken"),
+            ["Input.Password"] = password, ["Input.ConfirmPassword"] = password
+        }));
+        Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
+        Assert.Contains("invalid or has expired", await reset.Content.ReadAsStringAsync());
+        Assert.False(await users.CheckPasswordAsync((await users.FindByEmailAsync(email))!, password));
     }
 
     [Fact]
@@ -262,22 +560,21 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
 
     private sealed class TestEmailSender : IEmailSender
     {
-        internal string? Recipient { get; private set; }
-        private string content = "";
+        private readonly Channel<(string Recipient, string Content)> messages = Channel.CreateUnbounded<(string, string)>();
 
-        public Task SendEmailAsync(string email, string subject, string htmlMessage)
-        {
-            Recipient = email;
-            content = htmlMessage;
-            return Task.CompletedTask;
-        }
+        public Task SendEmailAsync(string email, string subject, string htmlMessage) =>
+            messages.Writer.WriteAsync((email, htmlMessage)).AsTask();
 
-        internal string Link(string expectedPage)
+        internal async Task<string> NextLinkAsync(string expectedPage, string recipient)
         {
-            var href = Regex.Match(content, "href=['\"]([^'\"]+)['\"]");
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            var message = await messages.Reader.ReadAsync(timeout.Token);
+            Assert.Equal(recipient, message.Recipient);
+            var href = Regex.Match(message.Content, "href=['\"]([^'\"]+)['\"]");
             Assert.True(href.Success, "Expected a link in the Identity email.");
             var uri = new Uri(WebUtility.HtmlDecode(href.Groups[1].Value));
             Assert.Equal("localhost", uri.Host);
+            Assert.Equal(Uri.UriSchemeHttps, uri.Scheme);
             Assert.EndsWith($"/Account/{expectedPage}", uri.AbsolutePath);
             return uri.PathAndQuery;
         }
@@ -294,7 +591,7 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
         Assert.Equal(HttpStatusCode.Redirect, authorize.StatusCode);
         using var callback = await SendAsync(http, HttpMethod.Get, authorize.Headers.Location!.AbsoluteUri, loginCookies);
         Assert.Equal(HttpStatusCode.Redirect, callback.StatusCode);
-        Assert.Equal("https://web.localhost/", callback.Headers.Location?.AbsoluteUri);
+        Assert.Equal("https://web.localhost/racun", callback.Headers.Location?.AbsoluteUri);
         var browserCookie = Assert.Single(callback.Headers.GetValues("Set-Cookie"), value => value.StartsWith("__Host-dc-web="));
         Assert.Contains("secure", browserCookie, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("httponly", browserCookie, StringComparison.OrdinalIgnoreCase);

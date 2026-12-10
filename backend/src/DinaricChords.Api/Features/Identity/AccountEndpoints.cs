@@ -25,7 +25,7 @@ internal static class AccountEndpoints
     private static async Task<Results<Ok<AccountProfile>, ForbidHttpResult>> GetMeAsync(HttpContext context,
         AccountSessions sessions, CancellationToken cancellationToken) =>
         await sessions.FindActiveAsync(context.User, cancellationToken) is { } user
-            ? TypedResults.Ok(new AccountProfile(user.Id, user.Email!, user.DisplayName, user.Theme, user.ChordNotation))
+            ? TypedResults.Ok(await ProfileAsync(context, sessions, user))
             : TypedResults.Forbid(authenticationSchemes: [IdentitySetup.ApiSession]);
 
     private static async Task<Results<Ok<AccountProfile>, ValidationProblem, ProblemHttpResult, ForbidHttpResult>> PutPreferencesAsync(
@@ -70,7 +70,7 @@ internal static class AccountEndpoints
             return TypedResults.Problem("The account changed while saving preferences.", statusCode: 409);
         }
 
-        return TypedResults.Ok(new AccountProfile(user.Id, user.Email!, user.DisplayName, user.Theme, user.ChordNotation));
+        return TypedResults.Ok(await ProfileAsync(context, sessions, user));
     }
 
     private static Results<Ok<CsrfToken>, ForbidHttpResult> GetCsrf(HttpContext context, IAntiforgery antiforgery) =>
@@ -96,9 +96,9 @@ internal static class AccountEndpoints
         return TypedResults.NoContent();
     }
 
-    private static bool IsBearer(HttpContext context) => context.Request.Headers.ContainsKey("Authorization");
+    internal static bool IsBearer(HttpContext context) => context.Request.Headers.ContainsKey("Authorization");
 
-    private static async Task<bool> ValidateMutationAsync(HttpContext context, IAntiforgery antiforgery)
+    internal static async Task<bool> ValidateMutationAsync(HttpContext context, IAntiforgery antiforgery)
     {
         if (IsBearer(context))
         {
@@ -116,6 +116,18 @@ internal static class AccountEndpoints
         }
     }
 
+    private static async Task<AccountProfile> ProfileAsync(HttpContext context, AccountSessions sessions, AccountUser user)
+    {
+        var roles = new List<string>(2);
+        if (await sessions.HasRoleAsync(context.User, user, AccountPolicies.Musician)) roles.Add(AccountPolicies.Musician);
+        if (await sessions.HasRoleAsync(context.User, user, AccountPolicies.Administrator, requireMfa: true))
+        {
+            roles.Add(AccountPolicies.SystemAdministrator);
+        }
+
+        return new AccountProfile(user.Id, user.Email!, user.DisplayName, user.Theme, user.ChordNotation, roles);
+    }
+
     private static ValueTask<object?> PreventCachingAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         context.HttpContext.Response.Headers.CacheControl = "no-store";
@@ -123,6 +135,7 @@ internal static class AccountEndpoints
     }
 }
 
-internal sealed record AccountProfile(Guid Id, string Email, string? DisplayName, string Theme, string ChordNotation);
+internal sealed record AccountProfile(Guid Id, string Email, string? DisplayName, string Theme, string ChordNotation,
+    IReadOnlyList<string> Roles);
 internal sealed record PreferencesUpdate(string? DisplayName, string Theme, string ChordNotation);
 internal sealed record CsrfToken(string Token);

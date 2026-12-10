@@ -1,4 +1,4 @@
-gusing System.Security.Claims;
+using System.Security.Claims;
 using DinaricChords.Identity;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
@@ -22,7 +22,7 @@ internal static class OidcEndpoints
         group.MapMethods("/connect/logout", ["GET", "POST"], NativeLogoutAsync);
         group.MapGet("/session/login", () => Results.Challenge(new AuthenticationProperties
         {
-            RedirectUri = settings.FrontendUri(app.Environment.IsDevelopment()).AbsoluteUri
+            RedirectUri = new Uri(settings.FrontendUri(app.Environment.IsDevelopment()), "/racun").AbsoluteUri
         }, [IdentitySetup.WebOidc]));
     }
 

@@ -11,6 +11,7 @@ export interface AccountProfile {
   displayName: string | null;
   theme: string;
   chordNotation: string;
+  roles: string[];
 }
 
 export interface ArtistPage {
@@ -43,6 +44,25 @@ export interface HttpValidationProblemDetails {
   /** @nullable */
   instance?: string | null;
   errors?: HttpValidationProblemDetailsErrors;
+}
+
+export interface NewSongSubmission {
+  id: string;
+  artist: string;
+  title: string;
+  originalKey: string;
+  chordPro: string;
+  rightsAttested: boolean;
+}
+
+export interface PendingSubmission {
+  id: string;
+  isGuest: boolean;
+  artist: string;
+  title: string;
+  originalKey: string;
+  chordPro: string;
+  submittedAt: string;
 }
 
 export interface PreferencesUpdate {
@@ -105,6 +125,34 @@ export interface SongSummary {
   artist: string;
 }
 
+export interface SubmissionPage {
+  items: PendingSubmission[];
+  /** @nullable */
+  nextPage: number | null;
+}
+
+export interface SubmissionReceipt {
+  id: string;
+  status: SubmissionStatus;
+  /** @nullable */
+  songId: string | null;
+}
+
+export interface SubmissionReview {
+  decision: string;
+  rightsCleared: boolean;
+}
+
+export type SubmissionStatus = typeof SubmissionStatus[keyof typeof SubmissionStatus];
+
+
+// eslint-disable-next-line @typescript-eslint/no-redeclare
+export const SubmissionStatus = {
+  pending: 'pending',
+  published: 'published',
+  rejected: 'rejected',
+} as const;
+
 export type ListSongsParams = {
 page?: number;
 pageSize?: number;
@@ -122,6 +170,11 @@ pageSize?: number;
 
 export type SearchCatalogParams = {
 q?: string;
+page?: number;
+pageSize?: number;
+};
+
+export type ListPendingSubmissionsParams = {
 page?: number;
 pageSize?: number;
 };
@@ -743,4 +796,207 @@ export const logoutSession = async ( options?: RequestInit): Promise<logoutSessi
   
   const data: logoutSessionResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as logoutSessionResponse
+}
+
+
+
+export type submitSongResponse200 = {
+  data: SubmissionReceipt
+  status: 200
+}
+
+export type submitSongResponse400 = {
+  data: HttpValidationProblemDetails
+  status: 400
+}
+
+export type submitSongResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type submitSongResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type submitSongResponse409 = {
+  data: ProblemDetails
+  status: 409
+}
+
+export type submitSongResponse413 = {
+  data: ProblemDetails
+  status: 413
+}
+
+export type submitSongResponse429 = {
+  data: ProblemDetails
+  status: 429
+}
+
+export type submitSongResponseSuccess = (submitSongResponse200) & {
+  headers: Headers;
+};
+export type submitSongResponseError = (submitSongResponse400 | submitSongResponse401 | submitSongResponse403 | submitSongResponse409 | submitSongResponse413 | submitSongResponse429) & {
+  headers: Headers;
+};
+
+export type submitSongResponse = (submitSongResponseSuccess | submitSongResponseError)
+
+export const getSubmitSongUrl = () => {
+
+
+
+
+  return `/api/v1/song-submissions`
+}
+
+export const submitSong = async (newSongSubmission: NewSongSubmission, options?: RequestInit): Promise<submitSongResponse> => {
+
+  const res = await fetch(getSubmitSongUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      newSongSubmission,)
+  }
+)
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: submitSongResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as submitSongResponse
+}
+
+
+
+export type listPendingSubmissionsResponse200 = {
+  data: SubmissionPage
+  status: 200
+}
+
+export type listPendingSubmissionsResponse400 = {
+  data: HttpValidationProblemDetails
+  status: 400
+}
+
+export type listPendingSubmissionsResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type listPendingSubmissionsResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type listPendingSubmissionsResponseSuccess = (listPendingSubmissionsResponse200) & {
+  headers: Headers;
+};
+export type listPendingSubmissionsResponseError = (listPendingSubmissionsResponse400 | listPendingSubmissionsResponse401 | listPendingSubmissionsResponse403) & {
+  headers: Headers;
+};
+
+export type listPendingSubmissionsResponse = (listPendingSubmissionsResponseSuccess | listPendingSubmissionsResponseError)
+
+export const getListPendingSubmissionsUrl = (params?: ListPendingSubmissionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/song-submissions?${stringifiedParams}` : `/api/v1/song-submissions`
+}
+
+export const listPendingSubmissions = async (params?: ListPendingSubmissionsParams, options?: RequestInit): Promise<listPendingSubmissionsResponse> => {
+
+  const res = await fetch(getListPendingSubmissionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listPendingSubmissionsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listPendingSubmissionsResponse
+}
+
+
+
+export type reviewSongSubmissionResponse200 = {
+  data: SubmissionReceipt
+  status: 200
+}
+
+export type reviewSongSubmissionResponse400 = {
+  data: HttpValidationProblemDetails
+  status: 400
+}
+
+export type reviewSongSubmissionResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type reviewSongSubmissionResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type reviewSongSubmissionResponse404 = {
+  data: ProblemDetails
+  status: 404
+}
+
+export type reviewSongSubmissionResponse409 = {
+  data: ProblemDetails
+  status: 409
+}
+
+export type reviewSongSubmissionResponseSuccess = (reviewSongSubmissionResponse200) & {
+  headers: Headers;
+};
+export type reviewSongSubmissionResponseError = (reviewSongSubmissionResponse400 | reviewSongSubmissionResponse401 | reviewSongSubmissionResponse403 | reviewSongSubmissionResponse404 | reviewSongSubmissionResponse409) & {
+  headers: Headers;
+};
+
+export type reviewSongSubmissionResponse = (reviewSongSubmissionResponseSuccess | reviewSongSubmissionResponseError)
+
+export const getReviewSongSubmissionUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/song-submissions/${id}/review`
+}
+
+export const reviewSongSubmission = async (id: string,
+    submissionReview: SubmissionReview, options?: RequestInit): Promise<reviewSongSubmissionResponse> => {
+
+  const res = await fetch(getReviewSongSubmissionUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      submissionReview,)
+  }
+)
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: reviewSongSubmissionResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as reviewSongSubmissionResponse
 }
