@@ -43,7 +43,7 @@ try {
   if (expo.status !== 0) {
     process.exitCode = expo.status ?? 1;
   } else if (!values.help) {
-    const paths = [catalogPath, ...songs.map(songPath)];
+    const paths = ['/', catalogPath, ...songs.map(songPath)];
     const locations = paths.map((path) => `  <url><loc>${publicUrl(path)}</loc></url>`).join('\n');
     const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locations}\n</urlset>\n`;
     await writeFile(join(values['output-dir'] ?? 'dist', 'sitemap.xml'), sitemap);

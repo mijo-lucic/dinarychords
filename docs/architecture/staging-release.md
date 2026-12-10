@@ -4,7 +4,8 @@ Build deployable images from the repository root. Use the same immutable API ima
 
 ```sh
 docker build -f infrastructure/docker/Dockerfile.api -t "$STAGING_API_IMAGE" .
-REQUIRE_CATALOG_API=1 CATALOG_API_URL="https://$STAGING_API_HOST" pnpm build:web
+REQUIRE_CATALOG_API=1 CATALOG_API_URL="https://$STAGING_API_HOST" \
+  EXPO_PUBLIC_IDENTITY_ORIGIN="https://$STAGING_API_HOST" pnpm build:web
 docker build -f infrastructure/docker/Dockerfile.web -t "$STAGING_WEB_IMAGE" .
 ```
 

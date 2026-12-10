@@ -7,11 +7,13 @@ import { ThemeToggle } from './theme-control';
 
 const siteLogo = require('../../assets/logo.png');
 
-export function PublicPage({ children }: PropsWithChildren) {
+export function PublicPage({ children, wide = false }: PropsWithChildren<{ wide?: boolean }>) {
+  const width = wide ? 'max-w-[1224px]' : 'max-w-[1040px]';
+
   return (
     <ScrollView className="flex-1 bg-canvas" keyboardShouldPersistTaps="handled">
       <View role="banner" className="border-b border-edge">
-        <View className="mx-auto w-full max-w-[1040px] flex-row flex-wrap items-center justify-between gap-x-5 gap-y-2 px-5 py-3 sm:px-9">
+        <View className={`mx-auto w-full ${width} flex-row flex-wrap items-center justify-between gap-x-5 gap-y-2 px-5 py-3 sm:px-9`}>
           <Link href="/" asChild>
             <Pressable
               accessibilityRole="link"
@@ -44,7 +46,7 @@ export function PublicPage({ children }: PropsWithChildren) {
         </View>
       </View>
 
-      <View role="main" className="mx-auto w-full max-w-[1040px] px-5 pb-12 pt-9 sm:px-9 sm:pt-14">
+      <View role="main" className={`mx-auto w-full ${width} px-5 sm:px-9 ${wide ? 'pb-0 pt-5 sm:pt-8' : 'pb-12 pt-9 sm:pt-14'}`}>
         {children}
       </View>
     </ScrollView>
