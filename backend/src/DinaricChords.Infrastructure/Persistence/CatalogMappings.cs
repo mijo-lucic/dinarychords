@@ -55,5 +55,19 @@ internal static class CatalogMappings
             entity.HasOne<AccountUser>().WithMany().HasForeignKey(row => row.ReviewerId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Song>().WithMany().HasForeignKey(row => row.SongId).OnDelete(DeleteBehavior.Restrict);
         });
+
+        modelBuilder.Entity<SongDraft>(entity =>
+        {
+            entity.ToTable("song_drafts", "catalog");
+            entity.HasKey(row => row.Id);
+            entity.Property(row => row.Id).ValueGeneratedNever();
+            entity.Property(row => row.Artist).HasMaxLength(200);
+            entity.Property(row => row.Title).HasMaxLength(250);
+            entity.Property(row => row.OriginalKey).HasMaxLength(32);
+            entity.Property(row => row.Version).IsConcurrencyToken();
+            entity.HasIndex(row => new { row.ContributorId, row.UpdatedAt, row.Id }).HasFilter("\"SubmissionId\" IS NULL");
+            entity.HasOne<AccountUser>().WithMany().HasForeignKey(row => row.ContributorId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<SongSubmission>().WithOne().HasForeignKey<SongDraft>(row => row.SubmissionId).OnDelete(DeleteBehavior.Restrict);
+        });
     }
 }

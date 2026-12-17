@@ -11,6 +11,8 @@ GRANT SELECT ON ALL TABLES IN SCHEMA catalog, arrangements, search TO dinariccho
 GRANT INSERT ON catalog.artists, catalog.songs, arrangements.arrangements, arrangements.revisions TO dinaricchords_runtime;
 GRANT INSERT ON catalog.song_submissions TO dinaricchords_runtime;
 GRANT UPDATE ("Status", "ReviewerId", "ReviewedAt", "SongId") ON catalog.song_submissions TO dinaricchords_runtime;
+GRANT INSERT ON catalog.song_drafts TO dinaricchords_runtime;
+GRANT UPDATE ("SubmissionId", "Artist", "Title", "OriginalKey", "ChordPro", "Version", "UpdatedAt") ON catalog.song_drafts TO dinaricchords_runtime;
 GRANT INSERT, UPDATE, DELETE ON search.documents TO dinaricchords_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA identity TO dinaricchords_runtime;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA identity TO dinaricchords_runtime;

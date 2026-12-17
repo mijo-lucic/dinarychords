@@ -72,16 +72,6 @@ export interface NewSongSubmission {
   rightsAttested: boolean;
 }
 
-export interface PendingSubmission {
-  id: string;
-  isGuest: boolean;
-  artist: string;
-  title: string;
-  originalKey: string;
-  chordPro: string;
-  submittedAt: string;
-}
-
 export interface PreferencesUpdate {
   /** @nullable */
   displayName: string | null;
@@ -137,6 +127,43 @@ export interface SearchPage {
   nextPage: number | null;
 }
 
+export interface SongDraftDetails {
+  id: string;
+  version: number;
+  artist: string;
+  title: string;
+  originalKey: string;
+  chordPro: string;
+  updatedAt: string;
+}
+
+export interface SongDraftPage {
+  items: SongDraftSummary[];
+  /** @nullable */
+  nextPage: number | null;
+}
+
+export interface SongDraftSubmission {
+  draft: SongDraftUpdate;
+  rightsAttested: boolean;
+}
+
+export interface SongDraftSummary {
+  id: string;
+  artist: string;
+  title: string;
+  originalKey: string;
+  updatedAt: string;
+}
+
+export interface SongDraftUpdate {
+  version: number;
+  artist: string;
+  title: string;
+  originalKey: string;
+  chordPro: string;
+}
+
 export interface SongPage {
   items: SongSummary[];
   /** @nullable */
@@ -151,8 +178,23 @@ export interface SongSummary {
   artist: string;
 }
 
+export interface SubmissionItem {
+  id: string;
+  isGuest: boolean;
+  artist: string;
+  title: string;
+  originalKey: string;
+  chordPro: string;
+  submittedAt: string;
+  status: SubmissionStatus;
+  /** @nullable */
+  reviewedAt: string | null;
+  /** @nullable */
+  songId: string | null;
+}
+
 export interface SubmissionPage {
-  items: PendingSubmission[];
+  items: SubmissionItem[];
   /** @nullable */
   nextPage: number | null;
 }
@@ -204,6 +246,17 @@ pageSize?: number;
 };
 
 export type ListPendingSubmissionsParams = {
+page?: number;
+pageSize?: number;
+status?: string;
+};
+
+export type ListMySubmissionsParams = {
+page?: number;
+pageSize?: number;
+};
+
+export type ListMySongDraftsParams = {
 page?: number;
 pageSize?: number;
 };
@@ -995,6 +1048,9 @@ export const submitSong = async (newSongSubmission: NewSongSubmission, options?:
 
 
 
+/**
+ * @summary List submissions for administrative review, defaulting to pending
+ */
 export type listPendingSubmissionsResponse200 = {
   data: SubmissionPage
   status: 200
@@ -1054,6 +1110,72 @@ export const listPendingSubmissions = async (params?: ListPendingSubmissionsPara
   
   const data: listPendingSubmissionsResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as listPendingSubmissionsResponse
+}
+
+
+
+/**
+ * @summary List submissions linked to the active account
+ */
+export type listMySubmissionsResponse200 = {
+  data: SubmissionPage
+  status: 200
+}
+
+export type listMySubmissionsResponse400 = {
+  data: HttpValidationProblemDetails
+  status: 400
+}
+
+export type listMySubmissionsResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type listMySubmissionsResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type listMySubmissionsResponseSuccess = (listMySubmissionsResponse200) & {
+  headers: Headers;
+};
+export type listMySubmissionsResponseError = (listMySubmissionsResponse400 | listMySubmissionsResponse401 | listMySubmissionsResponse403) & {
+  headers: Headers;
+};
+
+export type listMySubmissionsResponse = (listMySubmissionsResponseSuccess | listMySubmissionsResponseError)
+
+export const getListMySubmissionsUrl = (params?: ListMySubmissionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/song-submissions/mine?${stringifiedParams}` : `/api/v1/song-submissions/mine`
+}
+
+export const listMySubmissions = async (params?: ListMySubmissionsParams, options?: RequestInit): Promise<listMySubmissionsResponse> => {
+
+  const res = await fetch(getListMySubmissionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listMySubmissionsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listMySubmissionsResponse
 }
 
 
@@ -1122,4 +1244,274 @@ export const reviewSongSubmission = async (id: string,
   
   const data: reviewSongSubmissionResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as reviewSongSubmissionResponse
+}
+
+
+
+export type listMySongDraftsResponse200 = {
+  data: SongDraftPage
+  status: 200
+}
+
+export type listMySongDraftsResponse400 = {
+  data: HttpValidationProblemDetails
+  status: 400
+}
+
+export type listMySongDraftsResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type listMySongDraftsResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type listMySongDraftsResponseSuccess = (listMySongDraftsResponse200) & {
+  headers: Headers;
+};
+export type listMySongDraftsResponseError = (listMySongDraftsResponse400 | listMySongDraftsResponse401 | listMySongDraftsResponse403) & {
+  headers: Headers;
+};
+
+export type listMySongDraftsResponse = (listMySongDraftsResponseSuccess | listMySongDraftsResponseError)
+
+export const getListMySongDraftsUrl = (params?: ListMySongDraftsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/song-submissions/mine/drafts?${stringifiedParams}` : `/api/v1/song-submissions/mine/drafts`
+}
+
+export const listMySongDrafts = async (params?: ListMySongDraftsParams, options?: RequestInit): Promise<listMySongDraftsResponse> => {
+
+  const res = await fetch(getListMySongDraftsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listMySongDraftsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listMySongDraftsResponse
+}
+
+
+
+export type getMySongDraftResponse200 = {
+  data: SongDraftDetails
+  status: 200
+}
+
+export type getMySongDraftResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type getMySongDraftResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type getMySongDraftResponse404 = {
+  data: ProblemDetails
+  status: 404
+}
+
+export type getMySongDraftResponseSuccess = (getMySongDraftResponse200) & {
+  headers: Headers;
+};
+export type getMySongDraftResponseError = (getMySongDraftResponse401 | getMySongDraftResponse403 | getMySongDraftResponse404) & {
+  headers: Headers;
+};
+
+export type getMySongDraftResponse = (getMySongDraftResponseSuccess | getMySongDraftResponseError)
+
+export const getGetMySongDraftUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/song-submissions/mine/drafts/${id}`
+}
+
+export const getMySongDraft = async (id: string, options?: RequestInit): Promise<getMySongDraftResponse> => {
+
+  const res = await fetch(getGetMySongDraftUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getMySongDraftResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getMySongDraftResponse
+}
+
+
+
+export type saveMySongDraftResponse200 = {
+  data: SongDraftDetails
+  status: 200
+}
+
+export type saveMySongDraftResponse400 = {
+  data: HttpValidationProblemDetails
+  status: 400
+}
+
+export type saveMySongDraftResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type saveMySongDraftResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type saveMySongDraftResponse404 = {
+  data: ProblemDetails
+  status: 404
+}
+
+export type saveMySongDraftResponse409 = {
+  data: ProblemDetails
+  status: 409
+}
+
+export type saveMySongDraftResponse413 = {
+  data: ProblemDetails
+  status: 413
+}
+
+export type saveMySongDraftResponseSuccess = (saveMySongDraftResponse200) & {
+  headers: Headers;
+};
+export type saveMySongDraftResponseError = (saveMySongDraftResponse400 | saveMySongDraftResponse401 | saveMySongDraftResponse403 | saveMySongDraftResponse404 | saveMySongDraftResponse409 | saveMySongDraftResponse413) & {
+  headers: Headers;
+};
+
+export type saveMySongDraftResponse = (saveMySongDraftResponseSuccess | saveMySongDraftResponseError)
+
+export const getSaveMySongDraftUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/song-submissions/mine/drafts/${id}`
+}
+
+export const saveMySongDraft = async (id: string,
+    songDraftUpdate: SongDraftUpdate, options?: RequestInit): Promise<saveMySongDraftResponse> => {
+
+  const res = await fetch(getSaveMySongDraftUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      songDraftUpdate,)
+  }
+)
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: saveMySongDraftResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as saveMySongDraftResponse
+}
+
+
+
+export type submitMySongDraftResponse200 = {
+  data: SubmissionReceipt
+  status: 200
+}
+
+export type submitMySongDraftResponse400 = {
+  data: HttpValidationProblemDetails
+  status: 400
+}
+
+export type submitMySongDraftResponse401 = {
+  data: ProblemDetails
+  status: 401
+}
+
+export type submitMySongDraftResponse403 = {
+  data: ProblemDetails
+  status: 403
+}
+
+export type submitMySongDraftResponse404 = {
+  data: ProblemDetails
+  status: 404
+}
+
+export type submitMySongDraftResponse409 = {
+  data: ProblemDetails
+  status: 409
+}
+
+export type submitMySongDraftResponse413 = {
+  data: ProblemDetails
+  status: 413
+}
+
+export type submitMySongDraftResponse429 = {
+  data: ProblemDetails
+  status: 429
+}
+
+export type submitMySongDraftResponseSuccess = (submitMySongDraftResponse200) & {
+  headers: Headers;
+};
+export type submitMySongDraftResponseError = (submitMySongDraftResponse400 | submitMySongDraftResponse401 | submitMySongDraftResponse403 | submitMySongDraftResponse404 | submitMySongDraftResponse409 | submitMySongDraftResponse413 | submitMySongDraftResponse429) & {
+  headers: Headers;
+};
+
+export type submitMySongDraftResponse = (submitMySongDraftResponseSuccess | submitMySongDraftResponseError)
+
+export const getSubmitMySongDraftUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/song-submissions/mine/drafts/${id}/submit`
+}
+
+export const submitMySongDraft = async (id: string,
+    songDraftSubmission: SongDraftSubmission, options?: RequestInit): Promise<submitMySongDraftResponse> => {
+
+  const res = await fetch(getSubmitMySongDraftUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      songDraftSubmission,)
+  }
+)
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: submitMySongDraftResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as submitMySongDraftResponse
 }

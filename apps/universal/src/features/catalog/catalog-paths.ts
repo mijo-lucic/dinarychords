@@ -19,6 +19,10 @@ export function liveSongPath(id: string) {
   return { pathname: '/pjesma', params: { id } } as const;
 }
 
+export function songDraftPath(id: string) {
+  return { pathname: '/dodaj-pjesmu', params: { draft: id } } as const;
+}
+
 export function songPath({ artistSlug, songSlug }: SongSlugs) {
   return `/akordi/${encodeURIComponent(artistSlug)}/${encodeURIComponent(songSlug)}` as const;
 }

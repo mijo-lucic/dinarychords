@@ -1,8 +1,10 @@
 import {
-  getGetBrowserCsrfUrl, getGetMeUrl, getListPendingSubmissionsUrl, getLogoutSessionUrl,
+  getGetBrowserCsrfUrl, getGetMeUrl, getListMySubmissionsUrl, getListPendingSubmissionsUrl, getLogoutSessionUrl,
   getReviewSongSubmissionUrl, getSubmitSongUrl, getUpdatePreferencesUrl,
+  getGetMySongDraftUrl, getListMySongDraftsUrl, getSaveMySongDraftUrl, getSubmitMySongDraftUrl,
   type AccountProfile, type CsrfToken, type HttpValidationProblemDetails, type NewSongSubmission,
-  type PreferencesUpdate, type SubmissionPage, type SubmissionReceipt, type SubmissionReview,
+  type PreferencesUpdate, type SubmissionPage, type SubmissionReceipt, type SubmissionReview, type SubmissionStatus,
+  type SongDraftDetails, type SongDraftPage, type SongDraftSubmission, type SongDraftUpdate,
 } from '../../../../../packages/api-client/src/catalog';
 import { publicUrl } from '../catalog/catalog-paths';
 
@@ -59,8 +61,29 @@ export function createBrowserSession(apiOrigin?: string) {
         headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(song),
       })).json();
     },
-    async pendingSubmissions(page: number, signal?: AbortSignal): Promise<SubmissionPage> {
-      return (await request(getListPendingSubmissionsUrl({ page }), { signal })).json();
+    async reviewSubmissions(status: SubmissionStatus, page: number, signal?: AbortSignal): Promise<SubmissionPage> {
+      return (await request(getListPendingSubmissionsUrl({ page, status }), { signal })).json();
+    },
+    async mySubmissions(page: number, signal?: AbortSignal): Promise<SubmissionPage> {
+      return (await request(getListMySubmissionsUrl({ page }), { signal })).json();
+    },
+    async myDrafts(page: number, signal?: AbortSignal): Promise<SongDraftPage> {
+      return (await request(getListMySongDraftsUrl({ page }), { signal })).json();
+    },
+    async getDraft(id: string, signal?: AbortSignal): Promise<SongDraftDetails> {
+      return (await request(getGetMySongDraftUrl(id), { signal })).json();
+    },
+    async saveDraft(id: string, input: SongDraftUpdate): Promise<SongDraftDetails> {
+      return (await request(getSaveMySongDraftUrl(id), {
+        method: 'PUT', headers: { ...await csrfHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      })).json();
+    },
+    async submitDraft(id: string, input: SongDraftSubmission): Promise<SubmissionReceipt> {
+      return (await request(getSubmitMySongDraftUrl(id), {
+        method: 'POST', headers: { ...await csrfHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+      })).json();
     },
     async reviewSong(id: string, review: SubmissionReview): Promise<SubmissionReceipt> {
       return (await request(getReviewSongSubmissionUrl(id), {

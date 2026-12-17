@@ -13,6 +13,8 @@ pnpm web
 
 Otvori `/pjesme` na lokalnoj adresi koju Expo ispiše. Lokalni Expo koristi tri demo pjesme iz `packages/catalog-data/demo-songs.json`. Za pretragu pokreni lokalni Docker stack, koji na istoj adresi servira Expo i API.
 
+Za slanje pjesme iz lokalnog Expo editora pokreni i `DinaricChords.Api`. Expo prosljeđuje lokalne API zahtjeve na `http://127.0.0.1:61709`, port profila `DinaricChords.Api` u Visual Studiju. Za drugi lokalni port postavi `DINARICCHORDS_DEV_API_ORIGIN` prije pokretanja `pnpm web`. Lokalni Docker stack uključuje i prijavu korisnika.
+
 ## Lokalni Docker stack
 
 Pokreni Docker Desktop, pa iz korijena repozitorija pokreni sljedeće komande u PowerShellu 7.4 ili novijem.
@@ -55,12 +57,25 @@ docker compose -f infrastructure/docker-compose.yml up -d --wait
     'ConnectionStrings:DinaricChordsDb' = "Host=127.0.0.1;Port=5432;Database=dinaricchords;Username=dinaricchords;Password=$env:POSTGRES_PASSWORD"
 } | ConvertTo-Json -Compress | dotnet user-secrets set --project backend/src/DinaricChords.Api
 dotnet run --project backend/src/DinaricChords.Api --no-launch-profile -- --environment Development --migrate --seed-demo
-dotnet run --project backend/src/DinaricChords.Api --no-launch-profile -- --environment Development --urls http://127.0.0.1:5080
+dotnet run --project backend/src/DinaricChords.Api --no-launch-profile -- --environment Development --urls http://127.0.0.1:61709
 ```
 
 Opcionalni `appsettings.Development.json` može sadržavati lokalne postavke baze bez lozinke. .NET User Secrets čuva puni konekcijski string u korisničkom profilu i učitava ga u okruženju Development. Ako promijeniš `POSTGRES_PORT`, koristi isti port u konekcijskom stringu. Pri produkcijskoj objavi postavi `ConnectionStrings__DinaricChordsDb` kroz postavke tajni na hostu.
 
 `--migrate` primjenjuje migracije i završava proces. Opcionalni `--seed-demo` upisuje tri izmišljene pjesme u okruženju Development i može se ponoviti. Za produkcijsku bazu koristi eksplicitnu migraciju bez demo podataka.
+
+Za EF Core alate koristi `DinaricChords.Infrastructure` kao projekt s migracijama i `DinaricChords.Api` kao startup projekt. API već referencira `Microsoft.EntityFrameworkCore.Design` i učitava konfiguraciju baze. Za lokalnu bazu s gore podešenim konekcijskim stringom pokreni iz korijena repozitorija.
+
+```powershell
+dotnet tool restore
+dotnet ef database update --project backend/src/DinaricChords.Infrastructure --startup-project backend/src/DinaricChords.Api --context DinaricChordsDbContext -- --environment Development
+```
+
+Ako koristiš Package Manager Console u Visual Studiju, isti odabir projekata izgleda ovako.
+
+```powershell
+Update-Database -Project DinaricChords.Infrastructure -StartupProject DinaricChords.Api -Context DinaricChordsDbContext -Args '--environment Development'
+```
 
 | Metoda i putanja | Odgovor |
 | --- | --- |
@@ -84,7 +99,7 @@ Opcionalni `appsettings.Development.json` može sadržavati lokalne postavke baz
 U drugom terminalu postavi adresu API-ja prije statičkog web builda.
 
 ```powershell
-$env:CATALOG_API_URL = 'http://127.0.0.1:5080'
+$env:CATALOG_API_URL = 'http://127.0.0.1:61709'
 pnpm build:web
 ```
 

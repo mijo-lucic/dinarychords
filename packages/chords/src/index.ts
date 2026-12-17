@@ -26,7 +26,7 @@ function parseLine(line: string): ChordLine {
   return segments;
 }
 
-export function parseChordPro(source: string, defaults?: { title: string; artist: string; key: string }) {
+export function parseChordProDocument(source: string) {
   const metadata = new Map<string, string>();
   const sections: ChordSection[] = [];
   let section: ChordSection | undefined;
@@ -37,7 +37,8 @@ export function parseChordPro(source: string, defaults?: { title: string; artist
 
     const directive = /^\{([a-z_]+)(?::\s*(.*))?\}$/i.exec(line);
     if (directive) {
-      const [, name, value] = directive;
+      const [, directiveName, value] = directive;
+      const name = directiveName.toLowerCase();
       if (name === 'start_of_verse' || name === 'start_of_chorus') {
         section = { kind: name === 'start_of_verse' ? 'verse' : 'chorus', lines: [] };
         sections.push(section);
@@ -56,6 +57,11 @@ export function parseChordPro(source: string, defaults?: { title: string; artist
     section.lines.push(parseLine(rawLine.trimEnd()));
   }
 
+  return { metadata, sections };
+}
+
+export function parseChordPro(source: string, defaults?: { title: string; artist: string; key: string }) {
+  const { metadata, sections } = parseChordProDocument(source);
   const title = metadata.get('title') || defaults?.title;
   const artist = metadata.get('artist') || defaults?.artist;
   const key = metadata.get('key') || defaults?.key;
@@ -64,6 +70,11 @@ export function parseChordPro(source: string, defaults?: { title: string; artist
   }
 
   return { title, artist, key, sections };
+}
+
+// Keep the editor's insertion syntax in step with the server's ChordPro submission validator.
+export function isChordProChord(chord: string): boolean {
+  return /^[A-GH][#b♯♭]?[a-zA-Z0-9()+#b♯♭°øΔ-]*(?:\/[A-GH][#b♯♭]?)?$/.test(chord);
 }
 
 const naturalNotes: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };

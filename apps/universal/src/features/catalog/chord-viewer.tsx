@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { useLocale } from '../../localization/locale-provider';
 import type { PublicSong } from './catalog';
+import { ChordSheet } from './chord-sheet';
 
 const maxSemitones = 12;
 
@@ -81,32 +82,8 @@ export function ChordViewer({ title, artist, originalKey, chordPro }: Pick<Publi
           <Text role="heading" aria-level={2} className="text-section-title font-semibold text-ink">{messages.lyricsWithChords}</Text>
         </View>
 
-        <View className="gap-5 px-5 pb-5 pt-4 sm:px-7">
-          {song.sections.map((section, sectionIndex) => (
-            <View key={sectionIndex} className="gap-2">
-              <Text role="heading" aria-level={3} className="mb-1 text-subsection-title font-semibold uppercase tracking-wide text-muted">
-                {section.kind === 'chorus' ? messages.chorus : messages.verse}
-              </Text>
-              {section.lines.map((line, lineIndex) => (
-                <View key={lineIndex} className="flex-row flex-wrap">
-                  {line.map(({ chord, lyric }, segmentIndex) => (
-                    <View key={segmentIndex} className="max-w-full">
-                      <View className="min-h-[1.3125rem]">
-                        {chord && (
-                          <Text className="font-mono text-reading font-semibold text-accent">
-                            {transposeChord(chord, semitones, preferFlats)}
-                          </Text>
-                        )}
-                      </View>
-                      <Text className="font-mono text-reading text-ink web:whitespace-pre-wrap">
-                        {lyric}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              ))}
-            </View>
-          ))}
+        <View className="px-5 pb-5 pt-4 sm:px-7">
+          <ChordSheet sections={song.sections} semitones={semitones} />
         </View>
       </View>
     </View>

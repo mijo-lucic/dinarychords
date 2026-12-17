@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { useLocale } from '../../localization/locale-provider';
+import { useSubmissionCopy } from '../catalog/submission-copy';
 import { useAccountCopy } from './account-copy';
 import { administratorRole, musicianRole, useAccount } from './account-provider';
 import { AccountButton, accountLinkClass, AccountPage } from './account-ui';
@@ -22,6 +23,7 @@ export function AccountLinks() {
 export function ProfilePage() {
   const { messages } = useLocale();
   const copy = useAccountCopy();
+  const submissions = useSubmissionCopy();
   const { account, reload } = useAccount();
   const profile = account.status === 'signed-in' ? account.profile : null;
   const isAdministrator = profile?.roles.includes(administratorRole);
@@ -39,6 +41,7 @@ export function ProfilePage() {
         <Text className="text-body text-ink">{profile.email}</Text>
         <Text className="text-body text-muted">{profile.roles.map((role) => role === administratorRole ? copy.administrator : role === musicianRole ? copy.musician : role).join(' · ')}</Text>
         <Link href={browserSession.manageUrl} className={accountLinkClass}>{copy.manage}</Link>
+        <Link href="/moje-prijave" className={accountLinkClass}>{submissions.mySubmissions}</Link>
         {isAdministrator && <Link href="/pregled-prijava" className={accountLinkClass}>{copy.review}</Link>}
         <Link href="/odjava" className={accountLinkClass}>{copy.logout}</Link>
       </View>}

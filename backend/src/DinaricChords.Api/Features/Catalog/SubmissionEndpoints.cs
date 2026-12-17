@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace DinaricChords.Api.Features.Catalog;
 
-internal static class SubmissionEndpoints
+internal static partial class SubmissionEndpoints
 {
     internal const string Path = "/api/v1/song-submissions";
     internal const string RateLimitPolicy = "song-submission";
@@ -22,10 +22,15 @@ internal static class SubmissionEndpoints
             .WithMetadata(new OptionalAccount(), new RequestSizeLimitAttribute(256 * 1024))
             .RequireRateLimiting(RateLimitPolicy).ProducesProblem(401).ProducesProblem(403).ProducesProblem(409)
             .ProducesProblem(413).ProducesProblem(429);
-        submissions.MapGet("/", PendingAsync).WithName("ListPendingSubmissions")
+        submissions.MapGet("/", ListForReviewAsync).WithName("ListPendingSubmissions")
+            .WithSummary("List submissions for administrative review, defaulting to pending")
             .RequireAuthorization(AccountPolicies.Administrator).ProducesProblem(401).ProducesProblem(403);
+        submissions.MapGet("/mine", MineAsync).WithName("ListMySubmissions")
+            .WithSummary("List submissions linked to the active account")
+            .RequireAuthorization(AccountPolicies.Registered).ProducesProblem(401).ProducesProblem(403);
         submissions.MapPut("/{id:guid}/review", ReviewAsync).WithName("ReviewSongSubmission")
             .RequireAuthorization(AccountPolicies.Administrator).ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
+        MapDraftEndpoints(submissions);
     }
 
     private static async Task<Results<Ok<SubmissionReceipt>, ValidationProblem, ProblemHttpResult, ChallengeHttpResult, ForbidHttpResult>>
@@ -57,14 +62,7 @@ internal static class SubmissionEndpoints
         var originalKey = input.OriginalKey?.Trim() ?? "";
         var chordPro = input.ChordPro?.ReplaceLineEndings("\n") ?? "";
         if (input.Id == Guid.Empty) errors["id"] = ["Supply a unique request ID."];
-        if (!ValidName(artist, 200)) errors["artist"] = ["Enter an artist name of up to 200 characters."];
-        if (!ValidName(title, 250)) errors["title"] = ["Enter a song title of up to 250 characters."];
-        if (!ChordProSubmission.IsValidKey(originalKey)) errors["originalKey"] = ["Enter a musical key such as C, F# or Am."];
-        if (!ChordProSubmission.IsValid(chordPro, title, artist, originalKey))
-        {
-            errors["chordPro"] = ["Enter a ChordPro arrangement with bracketed chords, matching metadata and up to 32,000 characters."];
-        }
-        if (!input.RightsAttested) errors["rightsAttested"] = ["Confirm that you have permission to share this material."];
+        ValidateSubmission(artist, title, originalKey, chordPro, input.RightsAttested, errors);
         if (errors.Count > 0) return TypedResults.ValidationProblem(errors);
 
         var submission = new SongSubmission(input.Id, contributor, artist, title, originalKey, chordPro, clock.GetUtcNow());
@@ -72,11 +70,49 @@ internal static class SubmissionEndpoints
         return result.Receipt is { } receipt ? TypedResults.Ok(receipt) : Conflict(result.Conflict);
     }
 
-    private static async Task<Results<Ok<SubmissionPage>, ValidationProblem>> PendingAsync(ISongSubmissions submissions,
-        CancellationToken cancellationToken, int page = 1, int pageSize = 10)
+    private static void ValidateSubmission(string artist, string title, string originalKey, string chordPro,
+        bool rightsAttested, Dictionary<string, string[]> errors)
+    {
+        if (!ValidName(artist, 200)) errors["artist"] = ["Enter an artist name of up to 200 characters."];
+        if (!ValidName(title, 250)) errors["title"] = ["Enter a song title of up to 250 characters."];
+        if (!ChordProSubmission.IsValidKey(originalKey)) errors["originalKey"] = ["Enter a musical key such as C, F# or Am."];
+        if (!ChordProSubmission.IsValid(chordPro, title, artist, originalKey))
+        {
+            errors["chordPro"] = ["Enter a ChordPro arrangement with bracketed chords, matching metadata and up to 32,000 characters."];
+        }
+        if (!rightsAttested) errors["rightsAttested"] = ["Confirm that you have permission to share this material."];
+    }
+
+    private static async Task<Results<Ok<SubmissionPage>, ValidationProblem>> ListForReviewAsync(ISongSubmissions submissions,
+        CancellationToken cancellationToken, int page = 1, int pageSize = 10, string status = "pending")
     {
         if (Paging.Validate(page, pageSize) is { } problem) return problem;
-        return TypedResults.Ok(await submissions.ListPendingAsync(page, pageSize, cancellationToken));
+        SubmissionStatus? filter = status switch
+        {
+            "pending" => SubmissionStatus.Pending,
+            "published" => SubmissionStatus.Published,
+            "rejected" => SubmissionStatus.Rejected,
+            _ => null
+        };
+        if (filter is null)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["status"] = ["Choose pending, published or rejected."]
+            });
+        }
+        return TypedResults.Ok(await submissions.ListForReviewAsync(filter.Value, page, pageSize, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<SubmissionPage>, ValidationProblem, ForbidHttpResult>> MineAsync(HttpContext context,
+        AccountSessions sessions, ISongSubmissions submissions, CancellationToken cancellationToken, int page = 1, int pageSize = 10)
+    {
+        if (await sessions.FindActiveAsync(context.User, cancellationToken) is not { } contributor)
+        {
+            return TypedResults.Forbid(authenticationSchemes: [IdentitySetup.ApiSession]);
+        }
+        if (Paging.Validate(page, pageSize) is { } problem) return problem;
+        return TypedResults.Ok(await submissions.ListForContributorAsync(contributor.Id, page, pageSize, cancellationToken));
     }
 
     private static async Task<Results<Ok<SubmissionReceipt>, ValidationProblem, ProblemHttpResult, NotFound, ForbidHttpResult>>
@@ -110,8 +146,10 @@ internal static class SubmissionEndpoints
         SubmissionConflict.DuplicateSong => "A song with this title already exists for this artist.",
         SubmissionConflict.RequestId => "This request ID was already used for a different submission.",
         SubmissionConflict.AlreadyReviewed => "This submission has already been reviewed.",
+        SubmissionConflict.DraftChanged => "The draft has been changed or submitted since this version was opened.",
         _ => "The catalog changed while reviewing this submission. Refresh the queue and retry."
-    }, statusCode: StatusCodes.Status409Conflict);
+    }, statusCode: StatusCodes.Status409Conflict,
+        type: conflict == SubmissionConflict.DraftChanged ? "urn:dinaricchords:draft-changed" : null);
 }
 
 internal sealed record NewSongSubmission(Guid Id, string Artist, string Title, string OriginalKey, string ChordPro, bool RightsAttested);

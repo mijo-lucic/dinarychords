@@ -13,6 +13,7 @@ public sealed class DinaricChordsDbContext(DbContextOptions<DinaricChordsDbConte
     internal DbSet<Artist> Artists => Set<Artist>();
     internal DbSet<Song> Songs => Set<Song>();
     internal DbSet<SongSubmission> SongSubmissions => Set<SongSubmission>();
+    internal DbSet<SongDraft> SongDrafts => Set<SongDraft>();
     internal DbSet<Arrangement> Arrangements => Set<Arrangement>();
     internal DbSet<ArrangementRevision> ArrangementRevisions => Set<ArrangementRevision>();
     protected override Version SchemaVersion => IdentitySchemaVersions.Version1;

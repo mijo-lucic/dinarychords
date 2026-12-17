@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { parseChordPro, transposeChord } from '../src/index.ts';
+import { isChordProChord, parseChordPro, parseChordProDocument, transposeChord } from '../src/index.ts';
 
 test('parses section and chord positions while preserving the lyric', () => {
   const song = parseChordPro([
@@ -42,6 +42,16 @@ test('uses catalog metadata when ChordPro omits its header', () => {
     sections: [{ kind: 'verse', lines: [[{ chord: 'Dm', lyric: 'Stih' }]] }],
   });
   assert.equal(parseChordPro('{key: Am}\n' + body, defaults).key, 'Am');
+});
+
+test('previews editor text before metadata is present and accepts case-insensitive directives', () => {
+  const { sections } = parseChordProDocument('{START_OF_CHORUS}\r\n[D/F#]Svanut će\r\n{END_OF_CHORUS}');
+  assert.deepEqual(sections, [{ kind: 'chorus', lines: [[{ chord: 'D/F#', lyric: 'Svanut će' }]] }]);
+  assert.equal(isChordProChord('D/F#'), true);
+  assert.equal(isChordProChord('H♭m7'), true);
+  assert.equal(isChordProChord('F#m7(b5)'), true);
+  assert.equal(isChordProChord('[Am]'), false);
+  assert.equal(isChordProChord('D / F#'), false);
 });
 
 test('transposes both directions, retaining quality and slash bass', () => {

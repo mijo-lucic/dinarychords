@@ -184,7 +184,15 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
         Assert.Equal(HttpStatusCode.OK, playerSubmission.StatusCode);
         using var playerQueue = await SendAsync(http, HttpMethod.Get, path, bearer: playerToken);
         Assert.Equal(HttpStatusCode.Forbidden, playerQueue.StatusCode);
+        using var anonymousHistory = await http.GetAsync(path + "/mine");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymousHistory.StatusCode);
+        Assert.True(anonymousHistory.Headers.CacheControl!.NoStore);
         var playerCookie = await CompleteBrowserLoginAsync(http, services, musician);
+        using var playerHistory = await SendAsync(http, HttpMethod.Get, path + "/mine", playerCookie);
+        Assert.True(playerHistory.Headers.CacheControl!.NoStore);
+        var ownSubmission = Assert.Single((await ReadSubmissionPageAsync(playerHistory)).Items);
+        Assert.Equal("Jutarnji vrt", ownSubmission.Title);
+        Assert.Equal(SubmissionStatus.Pending, ownSubmission.Status);
         using var missingCsrf = await SendAsync(http, HttpMethod.Post, path, playerCookie, body: input);
         Assert.Equal(HttpStatusCode.Forbidden, missingCsrf.StatusCode);
 
@@ -192,8 +200,12 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
         using var passwordOnlyQueue = await SendAsync(http, HttpMethod.Get, path, bearer: passwordOnly);
         Assert.Equal(HttpStatusCode.Forbidden, passwordOnlyQueue.StatusCode);
         var admin = (await IssueTokensAsync(http, services, administrator, mfa: true)).AccessToken;
+        using var administratorHistory = await SendAsync(http, HttpMethod.Get, path + "/mine", bearer: admin);
+        Assert.Empty((await ReadSubmissionPageAsync(administratorHistory)).Items);
+        using var invalidFilter = await SendAsync(http, HttpMethod.Get, path + "?status=0", bearer: admin);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidFilter.StatusCode);
         using var pending = await SendAsync(http, HttpMethod.Get, path, bearer: admin);
-        var page = (await pending.Content.ReadFromJsonAsync<SubmissionPage>())!;
+        var page = await ReadSubmissionPageAsync(pending);
         Assert.Contains(page.Items, item => item.Id == input.Id && item.IsGuest && item.ChordPro == input.ChordPro);
         Assert.Contains(page.Items, item => item.Title == "Jutarnji vrt" && !item.IsGuest);
 
@@ -220,15 +232,139 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
         using var rejection = await SendAsync(http, HttpMethod.Put, $"{path}/{rejectedItem.Id}/review", bearer: admin,
             body: new SubmissionReview("reject", false));
         Assert.Equal(new SubmissionReceipt(rejectedItem.Id, SubmissionStatus.Rejected, null), await ReadReceiptAsync(rejection));
+        using var reviewedHistory = await SendAsync(http, HttpMethod.Get, path + "/mine", bearer: playerToken);
+        var reviewed = Assert.Single((await ReadSubmissionPageAsync(reviewedHistory)).Items);
+        Assert.Equal(ownSubmission.Id, reviewed.Id);
+        Assert.Equal(SubmissionStatus.Rejected, reviewed.Status);
+        Assert.NotNull(reviewed.ReviewedAt);
+
+        using var publishedFilter = await SendAsync(http, HttpMethod.Get, path + "?status=published", bearer: admin);
+        Assert.True(publishedFilter.Headers.CacheControl!.NoStore);
+        var publishedItem = Assert.Single((await ReadSubmissionPageAsync(publishedFilter)).Items);
+        Assert.Equal(published.SongId, publishedItem.SongId);
+        using var rejectedFilter = await SendAsync(http, HttpMethod.Get, path + "?status=rejected", bearer: admin);
+        Assert.Equal(rejectedItem.Id, Assert.Single((await ReadSubmissionPageAsync(rejectedFilter)).Items).Id);
+        using var emptiedQueue = await SendAsync(http, HttpMethod.Get, path, bearer: admin);
+        Assert.Empty((await ReadSubmissionPageAsync(emptiedQueue)).Items);
+
         var after = await http.GetFromJsonAsync<SongPage>("/api/v1/songs");
         Assert.DoesNotContain(after!.Items, song => song.Title == rejectedItem.Title);
     }
 
-    private static async Task<SubmissionReceipt> ReadReceiptAsync(HttpResponseMessage response) =>
-        (await response.Content.ReadFromJsonAsync<SubmissionReceipt>(new JsonSerializerOptions(JsonSerializerDefaults.Web)
+    [Fact]
+    public async Task PrivateDraftsCanBeResumedAndSubmittedOnceByTheirOwner()
+    {
+        await using var database = await postgres.CreateEmptyDatabaseAsync();
+        await database.Database.MigrateAsync();
+        await using var api = new CatalogApiFactory(database.Database.GetConnectionString()!, NewSettings());
+        using var http = api.CreateClient(new WebApplicationFactoryClientOptions
         {
-            Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
-        }))!;
+            BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false, HandleCookies = false
+        });
+        await using var scope = api.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        await IdentityProvisioning.ConfigureAsync(services, services.GetRequiredService<IdentitySettings>(), development: true);
+        var users = services.GetRequiredService<UserManager<AccountUser>>();
+        var owner = new AccountUser { UserName = "author@example.invalid", Email = "author@example.invalid", EmailConfirmed = true };
+        var reviewer = new AccountUser { UserName = "reviewer@example.invalid", Email = "reviewer@example.invalid", EmailConfirmed = true };
+        Assert.True((await users.CreateAsync(owner)).Succeeded);
+        Assert.True((await users.AddToRoleAsync(owner, AccountPolicies.Musician)).Succeeded);
+        Assert.True((await users.CreateAsync(reviewer)).Succeeded);
+        Assert.True((await users.AddToRolesAsync(reviewer, [AccountPolicies.Musician, AccountPolicies.Administrator])).Succeeded);
+        Assert.True((await users.SetTwoFactorEnabledAsync(reviewer, true)).Succeeded);
+        var reviewerToken = (await IssueTokensAsync(http, services, reviewer, mfa: true)).AccessToken;
+        var cookie = await CompleteBrowserLoginAsync(http, services, owner);
+        using var csrf = await SendAsync(http, HttpMethod.Get, "/api/v1/session/csrf", cookie);
+        csrf.EnsureSuccessStatusCode();
+        var cookies = $"{cookie}; {Assert.Single(csrf.Headers.GetValues("Set-Cookie")).Split(';')[0]}";
+        var csrfToken = (await csrf.Content.ReadFromJsonAsync<CsrfToken>())!.Token;
+
+        const string drafts = SubmissionEndpoints.Path + "/mine/drafts";
+        var draftUrl = $"{drafts}/{Guid.NewGuid()}";
+        var submitUrl = draftUrl + "/submit";
+        var initial = new SongDraftUpdate(0, "Baštenski sastav", "", "", "Refren u nastajanju");
+        using var anonymous = await http.GetAsync(drafts);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        using var noCsrf = await SendAsync(http, HttpMethod.Put, draftUrl, cookie, body: initial);
+        Assert.Equal(HttpStatusCode.Forbidden, noCsrf.StatusCode);
+        using var saved = await SendAsync(http, HttpMethod.Put, draftUrl, cookies, csrfToken, body: initial);
+        saved.EnsureSuccessStatusCode();
+        Assert.True(saved.Headers.CacheControl!.NoStore);
+        var first = (await saved.Content.ReadFromJsonAsync<SongDraftDetails>())!;
+        Assert.Equal(1, first.Version);
+        using var savedAgain = await SendAsync(http, HttpMethod.Put, draftUrl, cookies, csrfToken, body: initial);
+        var replay = (await savedAgain.Content.ReadFromJsonAsync<SongDraftDetails>())!;
+        Assert.Equal(first with { UpdatedAt = replay.UpdatedAt }, replay);
+        Assert.InRange((first.UpdatedAt - replay.UpdatedAt).Duration(), TimeSpan.Zero, TimeSpan.FromMicroseconds(1));
+
+        using var foreignList = await SendAsync(http, HttpMethod.Get, drafts, bearer: reviewerToken);
+        Assert.Empty((await foreignList.Content.ReadFromJsonAsync<SongDraftPage>())!.Items);
+        using var foreignRead = await SendAsync(http, HttpMethod.Get, draftUrl, bearer: reviewerToken);
+        Assert.Equal(HttpStatusCode.NotFound, foreignRead.StatusCode);
+        using var foreignWrite = await SendAsync(http, HttpMethod.Put, draftUrl, bearer: reviewerToken, body: initial);
+        Assert.Equal(HttpStatusCode.NotFound, foreignWrite.StatusCode);
+        using var privateQueue = await SendAsync(http, HttpMethod.Get, SubmissionEndpoints.Path, bearer: reviewerToken);
+        Assert.Empty((await ReadSubmissionPageAsync(privateQueue)).Items);
+        using var mine = await SendAsync(http, HttpMethod.Get, drafts, cookie);
+        Assert.Equal(first.Id, Assert.Single((await mine.Content.ReadFromJsonAsync<SongDraftPage>())!.Items).Id);
+        using var resumed = await SendAsync(http, HttpMethod.Get, draftUrl, cookie);
+        Assert.Equal(replay, await resumed.Content.ReadFromJsonAsync<SongDraftDetails>());
+        using var invalidSubmission = await SendAsync(http, HttpMethod.Post, submitUrl, cookies, csrfToken,
+            body: new SongDraftSubmission(initial with { Version = first.Version }, false));
+        Assert.Equal(HttpStatusCode.BadRequest, invalidSubmission.StatusCode);
+
+        var complete = new SongDraftUpdate(first.Version, initial.Artist, "Boje vrta", "Am", "[Am]Svjetlost u vrtu");
+        using var edited = await SendAsync(http, HttpMethod.Put, draftUrl, cookies, csrfToken, body: complete);
+        edited.EnsureSuccessStatusCode();
+        var current = (await edited.Content.ReadFromJsonAsync<SongDraftDetails>())!;
+        Assert.Equal(2, current.Version);
+        using var stale = await SendAsync(http, HttpMethod.Post, submitUrl, cookies, csrfToken,
+            body: new SongDraftSubmission(complete, true));
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        var submission = new SongDraftSubmission(complete with { Version = current.Version, ChordPro = "[Am]Tišina u vrtu" }, true);
+        using var foreignSubmit = await SendAsync(http, HttpMethod.Post, submitUrl, bearer: reviewerToken, body: submission);
+        Assert.Equal(HttpStatusCode.NotFound, foreignSubmit.StatusCode);
+        var requests = await Task.WhenAll(
+            SendAsync(http, HttpMethod.Post, submitUrl, cookies, csrfToken, body: submission),
+            SendAsync(http, HttpMethod.Post, submitUrl, cookies, csrfToken, body: submission));
+        SubmissionReceipt receipt;
+        using (var firstSubmit = requests[0])
+        using (var secondSubmit = requests[1])
+        {
+            firstSubmit.EnsureSuccessStatusCode();
+            secondSubmit.EnsureSuccessStatusCode();
+            receipt = await ReadReceiptAsync(firstSubmit);
+            Assert.Equal(SubmissionStatus.Pending, receipt.Status);
+            Assert.Equal(receipt, await ReadReceiptAsync(secondSubmit));
+        }
+
+        using var consumed = await SendAsync(http, HttpMethod.Get, draftUrl, cookie);
+        Assert.Equal(HttpStatusCode.NotFound, consumed.StatusCode);
+        using var draftsAfter = await SendAsync(http, HttpMethod.Get, drafts, cookie);
+        Assert.Empty((await draftsAfter.Content.ReadFromJsonAsync<SongDraftPage>())!.Items);
+        using var queue = await SendAsync(http, HttpMethod.Get, SubmissionEndpoints.Path, bearer: reviewerToken);
+        var queued = Assert.Single((await ReadSubmissionPageAsync(queue)).Items);
+        Assert.Equal(receipt.Id, queued.Id);
+        Assert.Equal(submission.Draft.ChordPro, queued.ChordPro);
+        using var history = await SendAsync(http, HttpMethod.Get, SubmissionEndpoints.Path + "/mine", cookie);
+        Assert.Equal(receipt.Id, Assert.Single((await ReadSubmissionPageAsync(history)).Items).Id);
+        var catalog = await http.GetFromJsonAsync<SongPage>("/api/v1/songs");
+        Assert.DoesNotContain(catalog!.Items, item => item.Title == current.Title);
+    }
+
+    private static readonly JsonSerializerOptions SubmissionJson = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+    };
+
+    private static async Task<SubmissionReceipt> ReadReceiptAsync(HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<SubmissionReceipt>(SubmissionJson))!;
+
+    private static async Task<SubmissionPage> ReadSubmissionPageAsync(HttpResponseMessage response)
+    {
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<SubmissionPage>(SubmissionJson))!;
+    }
 
     [Fact]
     public async Task AdministratorCanCompletePasswordAndAuthenticatorSignInThroughTheHostedPages()

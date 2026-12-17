@@ -172,6 +172,54 @@ namespace DinaricChords.Infrastructure.Persistence.Migrations
                     b.ToTable("songs", "catalog");
                 });
 
+            modelBuilder.Entity("DinaricChords.Catalog.Domain.SongDraft", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Artist")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("ChordPro")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ContributorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("OriginalKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid?>("SubmissionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubmissionId")
+                        .IsUnique();
+
+                    b.HasIndex("ContributorId", "UpdatedAt", "Id")
+                        .HasFilter("\"SubmissionId\" IS NULL");
+
+                    b.ToTable("song_drafts", "catalog");
+                });
+
             modelBuilder.Entity("DinaricChords.Catalog.Domain.SongSubmission", b =>
                 {
                     b.Property<Guid>("Id")
@@ -686,6 +734,20 @@ namespace DinaricChords.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ArtistId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("DinaricChords.Catalog.Domain.SongDraft", b =>
+                {
+                    b.HasOne("DinaricChords.Identity.AccountUser", null)
+                        .WithMany()
+                        .HasForeignKey("ContributorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DinaricChords.Catalog.Domain.SongSubmission", null)
+                        .WithOne()
+                        .HasForeignKey("DinaricChords.Catalog.Domain.SongDraft", "SubmissionId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("DinaricChords.Catalog.Domain.SongSubmission", b =>

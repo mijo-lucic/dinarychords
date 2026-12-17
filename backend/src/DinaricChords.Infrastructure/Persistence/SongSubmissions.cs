@@ -6,17 +6,14 @@ using Npgsql;
 
 namespace DinaricChords.Infrastructure.Persistence;
 
-internal sealed class SongSubmissions(DinaricChordsDbContext db) : ISongSubmissions
+internal sealed partial class SongSubmissions(DinaricChordsDbContext db) : ISongSubmissions
 {
     public async Task<SubmissionResult> SubmitAsync(SongSubmission submission, CancellationToken cancellationToken)
     {
         var existing = await db.SongSubmissions.AsNoTracking().SingleOrDefaultAsync(row => row.Id == submission.Id, cancellationToken);
         if (existing is not null) return MatchSubmission(existing, submission);
 
-        var artistSlug = SongSubmission.Slug(submission.Artist);
-        var songSlug = SongSubmission.Slug(submission.Title);
-        if (await (from song in db.Songs join artist in db.Artists on song.ArtistId equals artist.Id
-                   where artist.Slug == artistSlug && song.Slug == songSlug select song.Id).AnyAsync(cancellationToken))
+        if (await SongExistsAsync(submission.Artist, submission.Title, cancellationToken))
         {
             return new(null, SubmissionConflict.DuplicateSong);
         }
@@ -35,12 +32,33 @@ internal sealed class SongSubmissions(DinaricChordsDbContext db) : ISongSubmissi
         }
     }
 
-    public async Task<SubmissionPage> ListPendingAsync(int page, int pageSize, CancellationToken cancellationToken)
+    private Task<bool> SongExistsAsync(string artistName, string songTitle, CancellationToken cancellationToken)
     {
-        var items = await db.SongSubmissions.AsNoTracking().Where(row => row.Status == SubmissionStatus.Pending)
-            .OrderBy(row => row.SubmittedAt).ThenBy(row => row.Id).Skip((page - 1) * pageSize).Take(pageSize + 1)
-            .Select(row => new PendingSubmission(row.Id, row.ContributorId == null, row.Artist, row.Title, row.OriginalKey,
-                row.ChordPro, row.SubmittedAt)).ToListAsync(cancellationToken);
+        var artistSlug = SongSubmission.Slug(artistName);
+        var songSlug = SongSubmission.Slug(songTitle);
+        return (from song in db.Songs join artist in db.Artists on song.ArtistId equals artist.Id
+                where artist.Slug == artistSlug && song.Slug == songSlug select song.Id).AnyAsync(cancellationToken);
+    }
+
+    public Task<SubmissionPage> ListForReviewAsync(SubmissionStatus status, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var submissions = db.SongSubmissions.AsNoTracking().Where(row => row.Status == status);
+        var ordered = status == SubmissionStatus.Pending
+            ? submissions.OrderBy(row => row.SubmittedAt).ThenBy(row => row.Id)
+            : submissions.OrderByDescending(row => row.SubmittedAt).ThenByDescending(row => row.Id);
+        return ReadPageAsync(ordered, page, pageSize, cancellationToken);
+    }
+
+    public Task<SubmissionPage> ListForContributorAsync(Guid contributorId, int page, int pageSize, CancellationToken cancellationToken) =>
+        ReadPageAsync(db.SongSubmissions.AsNoTracking().Where(row => row.ContributorId == contributorId)
+            .OrderByDescending(row => row.SubmittedAt).ThenByDescending(row => row.Id), page, pageSize, cancellationToken);
+
+    private static async Task<SubmissionPage> ReadPageAsync(IOrderedQueryable<SongSubmission> submissions,
+        int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var items = await submissions.Skip((page - 1) * pageSize).Take(pageSize + 1)
+            .Select(row => new SubmissionItem(row.Id, row.ContributorId == null, row.Artist, row.Title, row.OriginalKey,
+                row.ChordPro, row.SubmittedAt, row.Status, row.ReviewedAt, row.SongId)).ToListAsync(cancellationToken);
         var hasMore = items.Count > pageSize;
         if (hasMore) items.RemoveAt(pageSize);
         return new(items, hasMore ? page + 1 : null);
