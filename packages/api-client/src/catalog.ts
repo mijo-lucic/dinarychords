@@ -156,6 +156,8 @@ export const SubmissionStatus = {
 export type ListSongsParams = {
 page?: number;
 pageSize?: number;
+artist?: string;
+initial?: string;
 };
 
 export type ListArtistsParams = {

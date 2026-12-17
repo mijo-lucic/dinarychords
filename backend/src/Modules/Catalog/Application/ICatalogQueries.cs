@@ -7,7 +7,7 @@ public sealed record ArtistPage(IReadOnlyList<ArtistSummary> Items, int? NextPag
 
 public interface ICatalogQueries
 {
-    Task<SongPage> ListAsync(int page, int pageSize, CancellationToken cancellationToken);
+    Task<SongPage> ListAsync(int page, int pageSize, string? artist, ArtistInitial? initial, CancellationToken cancellationToken);
     Task<SongSummary?> FindAsync(Guid id, CancellationToken cancellationToken);
     Task<bool> IsPublicAsync(Guid id, CancellationToken cancellationToken);
     Task<ArtistPage> ListArtistsAsync(int page, int pageSize, CancellationToken cancellationToken);

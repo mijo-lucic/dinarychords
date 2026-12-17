@@ -44,7 +44,7 @@ function SidebarLink({ href, label, Icon, active, onSelect }: {
         className={`${linkClass} ${active ? 'bg-accent-panel' : ''}`}
       >
         <Icon aria-hidden color={themeColors[theme].accent} size={19} />
-        <Text className={`min-w-0 shrink text-sm font-semibold ${active ? 'text-accent' : 'text-ink'}`}>{label}</Text>
+        <Text className={`min-w-0 shrink text-label font-semibold ${active ? 'text-accent' : 'text-ink'}`}>{label}</Text>
       </Pressable>
     </Link>
   );
@@ -103,7 +103,7 @@ export function SiteLayout({ children }: PropsWithChildren) {
 
   return (
     <View className="flex-1 bg-canvas">
-      <View role="banner" className="flex-row items-center gap-2 border-b border-edge px-3 py-2.5 sm:gap-3 sm:px-6">
+      <View role="banner" className="flex-row items-center gap-2 border-b border-edge px-3 py-1.5 sm:gap-3 sm:px-6">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={mobileOpen ? messages.closeMenu : messages.openMenu}
@@ -139,7 +139,7 @@ export function SiteLayout({ children }: PropsWithChildren) {
                 style={{ width: 42, height: 36, flexShrink: 0 }}
                 aria-hidden
               />
-              <Text numberOfLines={1} className="shrink text-lg font-bold tracking-tight text-ink">
+              <Text numberOfLines={1} className="shrink text-section-title font-bold tracking-tight text-ink">
                 Dinaric<Text className="text-accent">Chords</Text>
               </Text>
             </Pressable>
@@ -153,7 +153,7 @@ export function SiteLayout({ children }: PropsWithChildren) {
             className={`${toolbarButton} sm:px-3 ${pathname === searchPath ? 'bg-accent-panel' : 'bg-panel'}`}
           >
             <Search aria-hidden color={colors.accent} size={20} />
-            <Text className="hidden text-sm font-semibold text-accent sm:flex">{messages.search}</Text>
+            <Text className="hidden text-label font-semibold text-accent sm:flex">{messages.search}</Text>
           </Pressable>
         </Link>
         <View className="hidden flex-row items-center gap-2 lg:flex">
@@ -172,7 +172,7 @@ export function SiteLayout({ children }: PropsWithChildren) {
 
       <MobileSidebar open={mobileOpen} label={messages.mainNavigation} onClose={closeMobileSidebar}>
         <View className="flex-row items-center justify-between gap-3 px-4 pb-3 pt-2.5">
-          <Text className="shrink text-base font-bold text-ink">{messages.mainNavigation}</Text>
+          <Text className="shrink text-section-title font-bold text-ink">{messages.mainNavigation}</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={messages.closeMenu}

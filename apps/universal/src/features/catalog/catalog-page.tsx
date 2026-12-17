@@ -9,21 +9,23 @@ import { useLocale } from '../../localization/locale-provider';
 import { useAccountCopy } from '../account/account-copy';
 import { accountLinkClass } from '../account/account-ui';
 import { catalogPath, findPublicSong, listPublicSongs, publicUrl, songPath } from './catalog';
+import {
+  CatalogFilterControls, catalogHref, matchesCatalogFilters, parseArtistFilter, parseArtistInitial, type CatalogFilters,
+} from './catalog-filters';
 import { liveSongPath } from './catalog-paths';
 
-function pageHref(page: number) {
-  return page === 1 ? catalogPath : { pathname: catalogPath, params: { page: String(page) } } as const;
-}
-
-function CatalogList({ page }: { page: number }) {
+function CatalogList({ page, filters }: { page: number; filters: CatalogFilters }) {
   const { messages, formatInteger } = useLocale();
   const copy = useAccountCopy();
   const [live, setLive] = useState<SongPage>();
   const [failed, setFailed] = useState(false);
+  const { artist, initial } = filters;
 
   useEffect(() => {
     const controller = new AbortController();
-    void listSongs({ page }, { signal: controller.signal, credentials: 'omit', cache: 'no-store' }).then((response) => {
+    void listSongs({ page, artist: artist || undefined, initial: initial || undefined }, {
+      signal: controller.signal, credentials: 'omit', cache: 'no-store',
+    }).then((response) => {
       if (controller.signal.aborted) return;
       if (response.status === 200) setLive(response.data);
       else setFailed(true);
@@ -31,28 +33,34 @@ function CatalogList({ page }: { page: number }) {
       if (!controller.signal.aborted) setFailed(true);
     });
     return () => controller.abort();
-  }, [page]);
+  }, [artist, initial, page]);
 
+  const snapshotSongs = listPublicSongs();
   const songs = live ? live.items.map((song) => {
     const snapshot = findPublicSong(song.artistSlug, song.songSlug);
     return { ...song, path: snapshot ? songPath(snapshot) : liveSongPath(song.id), key: snapshot?.originalKey };
-  }) : (page === 1 ? listPublicSongs() : []).map((song) => ({ ...song, path: songPath(song), key: song.originalKey }));
+  }) : (page === 1 ? snapshotSongs : [])
+    .filter((song) => matchesCatalogFilters(song.artist, filters))
+    .map((song) => ({ ...song, path: songPath(song), key: song.originalKey }));
+  const noSongs = artist || initial ? messages.catalogNoMatches : messages.noSongs;
+  const emptyMessage = live || (failed && page === 1 && snapshotSongs.length > 0)
+    ? noSongs : failed ? copy.catalogUnavailable : copy.loading;
 
   return <>
     {songs.length === 0 ? (
-      <Text role="status" className="text-muted">{live ? messages.noSongs : failed ? copy.catalogUnavailable : copy.loading}</Text>
+      <Text role="status" className="text-body text-muted">{emptyMessage}</Text>
     ) : (
-      <View role="list" className="gap-3">
+      <View role="list" className="gap-2">
         {songs.map((song) => (
           <View key={`${song.artistSlug}/${song.songSlug}`} role="listitem">
             <Link href={song.path} asChild>
               <Pressable accessibilityRole="link"
-                className="flex-row items-center justify-between gap-4 rounded-xl border border-edge bg-panel px-4 py-4 active:bg-accent-panel sm:px-6 web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:border-accent">
-                <View className="min-w-0 flex-1 gap-1">
-                  <Text className="text-lg font-semibold text-ink sm:text-xl">{song.title}</Text>
-                  <Text className="text-sm text-muted">{song.artist}</Text>
+                className="flex-row items-center justify-between gap-4 rounded-xl border border-edge bg-panel px-4 py-2.5 active:bg-accent-panel sm:px-6 web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:border-accent">
+                <View className="min-w-0 flex-1 gap-0.5">
+                  <Text className="text-body font-semibold text-ink">{song.title}</Text>
+                  <Text className="text-caption text-muted">{song.artist}</Text>
                 </View>
-                {song.key && <Text accessibilityLabel={messages.keyLabel(song.key)} className="rounded-md bg-accent-panel px-2.5 py-1.5 font-mono text-sm font-semibold text-accent">
+                {song.key && <Text accessibilityLabel={messages.keyLabel(song.key)} className="rounded-md bg-accent-panel px-2.5 py-1.5 font-mono text-label font-semibold text-accent">
                   {song.key}
                 </Text>}
               </Pressable>
@@ -61,19 +69,28 @@ function CatalogList({ page }: { page: number }) {
         ))}
       </View>
     )}
-    {(page > 1 || live?.nextPage) && <View role="navigation" aria-label={messages.resultPages} className="mt-4 flex-row flex-wrap items-center gap-4">
-      {page > 1 && <Link href={pageHref(page - 1)} className={accountLinkClass}>{messages.previousPage}</Link>}
-      <Text className="text-sm text-muted">{messages.pageNumber(formatInteger(page))}</Text>
-      {live?.nextPage && <Link href={pageHref(live.nextPage)} className={accountLinkClass}>{messages.nextPage}</Link>}
+    {(page > 1 || live?.nextPage != null) && <View role="navigation" aria-label={messages.resultPages} className="flex-row flex-wrap items-center gap-4">
+      {page > 1 && <Link href={catalogHref(filters, page - 1)} className={accountLinkClass}>{messages.previousPage}</Link>}
+      <Text className="text-caption text-muted">{messages.pageNumber(formatInteger(page))}</Text>
+      {live?.nextPage != null && <Link href={catalogHref(filters, live.nextPage)} className={accountLinkClass}>{messages.nextPage}</Link>}
     </View>}
   </>;
 }
 
 export default function CatalogPage() {
   const { messages } = useLocale();
-  const params = useLocalSearchParams<{ page?: string }>();
-  const parsedPage = Number(params.page ?? 1);
+  const params = useLocalSearchParams<{ artist?: string; initial?: string; page?: string }>();
+  const [hydrated, setHydrated] = useState(false);
+  const artist = hydrated ? parseArtistFilter(params.artist) : '';
+  const initial = hydrated ? parseArtistInitial(params.initial) : '';
+  const parsedPage = hydrated && typeof params.page === 'string' ? Number(params.page) : 1;
   const page = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+  const filters = { artist, initial };
+
+  useEffect(() => {
+    // The static export cannot render URL query parameters.
+    setHydrated(true);
+  }, []);
 
   return (
     <PublicPage>
@@ -83,14 +100,18 @@ export default function CatalogPage() {
         <link rel="canonical" href={publicUrl(catalogPath)} />
       </Head>
 
-      <View className="mb-7 gap-2 sm:mb-9">
-        <Text role="heading" aria-level={1} className="text-4xl font-bold leading-tight tracking-tight text-ink sm:text-6xl">
-          {messages.songs}
-        </Text>
-        <Text className="text-base text-muted sm:text-lg">{messages.catalogIntro}</Text>
-      </View>
+      <View className="gap-4 sm:gap-5">
+        <View className="gap-2">
+          <Text role="heading" aria-level={1} className="text-page-title font-bold tracking-tight text-ink">
+            {messages.catalog}
+          </Text>
+          <Text className="text-body text-muted">{messages.catalogIntro}</Text>
+        </View>
 
-      <CatalogList key={page} page={page} />
+        <CatalogFilterControls {...filters} />
+
+        <CatalogList key={JSON.stringify([artist, initial, page])} page={page} filters={filters} />
+      </View>
     </PublicPage>
   );
 }

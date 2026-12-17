@@ -84,6 +84,39 @@ public sealed class CatalogContractTests(PostgreSqlFixture postgres) : IClassFix
     }
 
     [Fact]
+    public async Task ArtistFiltersCombineBeforePagingAndRespectRegionalInitials()
+    {
+        var latin = new Artist(Guid.NewGuid(), "Džepni orkestar", "dzepni-orkestar");
+        var cyrillic = new Artist(Guid.NewGuid(), "Џепни састав", "dzepni-sastav");
+        var other = new Artist(Guid.NewGuid(), "Drugi sastav", "drugi-sastav");
+        var orchestra = new Song(Guid.NewGuid(), latin.Id, "Jutro", "jutro", isPublished: true);
+        var band = new Song(Guid.NewGuid(), cyrillic.Id, "Rijeka", "rijeka", isPublished: true);
+        database.AddRange(latin, cyrillic, other, orchestra, band,
+            new Song(Guid.NewGuid(), other.Id, "Džepni orkestar", "dzepni-orkestar", isPublished: true),
+            new Song(Guid.NewGuid(), latin.Id, "Privatna pjesma", "aaa"));
+        await database.SaveChangesAsync();
+
+        const string filters = "artist=ZEPNI&initial=D%C5%BD&pageSize=1";
+        using var first = await ReadJsonAsync($"{Songs}?{filters}");
+        Assert.Equal(2, first.RootElement.GetProperty("nextPage").GetInt32());
+        Assert.Equal(orchestra.Id, Assert.Single(first.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+
+        using var second = await ReadJsonAsync($"{Songs}?{filters}&page=2");
+        Assert.Equal(JsonValueKind.Null, second.RootElement.GetProperty("nextPage").ValueKind);
+        Assert.Equal(band.Id, Assert.Single(second.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+
+        using var byName = await ReadJsonAsync($"{Songs}?artist=zepni");
+        Assert.Equal(new[] { orchestra.Id, band.Id },
+            byName.RootElement.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("id").GetGuid()));
+
+        using var otherInitial = await ReadJsonAsync($"{Songs}?initial=D");
+        Assert.Equal(other.Slug, Assert.Single(otherInitial.RootElement.GetProperty("items").EnumerateArray()).GetProperty("artistSlug").GetString());
+
+        using var invalidInitial = await ReadJsonAsync($"{Songs}?initial=ABC", HttpStatusCode.BadRequest);
+        Assert.NotEmpty(invalidInitial.RootElement.GetProperty("errors").GetProperty("initial").EnumerateArray());
+    }
+
+    [Fact]
     public async Task ArrangementsRequireAPublishedSongAndClearedRevision()
     {
         var artist = new Artist(Guid.NewGuid(), "Tiha obala", "tiha-obala");

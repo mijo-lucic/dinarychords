@@ -44,14 +44,14 @@ function LiveSong({ id }: { id: string | undefined }) {
   if (state.status === 'arranged') return <SongPage song={state.song} live />;
   if (state.status === 'metadata') return (
     <AccountPage title={state.song.title}>
-      <Text className="text-lg text-ink">{state.song.artist}</Text>
-      <Text className="text-muted">{messages.chordsUnpublished}</Text>
+      <Text className="text-body text-ink">{state.song.artist}</Text>
+      <Text className="text-body text-muted">{messages.chordsUnpublished}</Text>
     </AccountPage>
   );
 
   return (
     <AccountPage title={messages.catalog}>
-      <Text role="status" className="text-muted">{state.status === 'loading' ? copy.loading : copy.catalogUnavailable}</Text>
+      <Text role="status" className="text-body text-muted">{state.status === 'loading' ? copy.loading : copy.catalogUnavailable}</Text>
       {state.status === 'error' && <AccountButton label={messages.retry} onPress={() => {
         setState({ status: 'loading' });
         setAttempt((current) => current + 1);

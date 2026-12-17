@@ -1,13 +1,14 @@
 using DinaricChords.Catalog.Application;
+using DinaricChords.Catalog.Domain;
 using Microsoft.EntityFrameworkCore;
 
 namespace DinaricChords.Infrastructure.Persistence;
 
 internal sealed class CatalogQueries(DinaricChordsDbContext db) : ICatalogQueries
 {
-    private IQueryable<SongSummary> PublicSongs(Guid? id = null, Guid? artistId = null) =>
+    private IQueryable<SongSummary> PublicSongs(Guid? id = null, Guid? artistId = null, IQueryable<Artist>? artists = null) =>
         from song in db.Songs.AsNoTracking()
-        join artist in db.Artists.AsNoTracking() on song.ArtistId equals artist.Id
+        join artist in artists ?? db.Artists.AsNoTracking() on song.ArtistId equals artist.Id
         where song.IsPublished && (id == null || song.Id == id) && (artistId == null || song.ArtistId == artistId)
         orderby artist.Slug, song.Slug
         select new SongSummary(song.Id, artist.Slug, song.Slug, song.Title, artist.Name);
@@ -18,8 +19,28 @@ internal sealed class CatalogQueries(DinaricChordsDbContext db) : ICatalogQuerie
         orderby artist.Slug
         select new ArtistSummary(artist.Id, artist.Slug, artist.Name);
 
-    public Task<SongPage> ListAsync(int page, int pageSize, CancellationToken cancellationToken) =>
-        ReadSongPageAsync(PublicSongs(), page, pageSize, cancellationToken);
+    public Task<SongPage> ListAsync(
+        int page, int pageSize, string? artist, ArtistInitial? initial, CancellationToken cancellationToken)
+    {
+        var artists = db.Artists.AsNoTracking();
+        if (!string.IsNullOrEmpty(artist))
+        {
+            artists = artists.Where(row => DinaricChordsDbContext.NormalizeSearchText(artist) != ""
+                && DinaricChordsDbContext.NormalizeSearchText(row.Name)
+                    .Contains(DinaricChordsDbContext.NormalizeSearchText(artist)));
+        }
+
+        if (initial is not null)
+        {
+            var (latin, cyrillic, excludedLatin) = initial;
+            artists = artists.Where(row =>
+                (row.Name.ToLower().StartsWith(latin)
+                    || (cyrillic != "-" && row.Name.ToLower().StartsWith(cyrillic)))
+                && (excludedLatin == "" || !row.Name.ToLower().StartsWith(excludedLatin)));
+        }
+
+        return ReadSongPageAsync(PublicSongs(artists: artists), page, pageSize, cancellationToken);
+    }
 
     public Task<SongSummary?> FindAsync(Guid id, CancellationToken cancellationToken) =>
         PublicSongs(id).SingleOrDefaultAsync(cancellationToken);

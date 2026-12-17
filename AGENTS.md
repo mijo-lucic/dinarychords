@@ -14,6 +14,12 @@
 - Enforce role, ownership, revision, and publication rights on the server. Public catalog reads, search, sitemaps, and shared caches may expose only published content cleared for that audience. Use original or cleared content for demos, fixtures, and tests.
 - Keep credentials, tokens, TLS private keys, and sensitive user data out of source, fixtures, and logs. Keep production changes scoped to the authorized environment.
 
+## Frontend UI typography
+
+- Use the semantic font sizes and line heights in `apps/universal/tailwind.config.js` in both themes. Use `text-page-title` for H1 (24/28), `text-section-title` for H2 (16/21), and `text-subsection-title` for H3 and lower headings (13/17). Keep the semantic heading level and let long titles wrap.
+- Use `text-body` (14/20) for ordinary text, `text-label` (13/18) for controls, and `text-caption` (12/16) for metadata. Use `text-value` (18/22) for prominent numbers, `text-reading` (15/21) for lyrics and chords, and `text-field` (16/22) for editable fields. Keep chords and lyrics at the same monospace size so they stay aligned.
+- Use the same scale at mobile and desktop widths. Keep padding and gaps compact around text and preserve hit areas of at least 44 px for primary controls. Match page titles, section titles, body text, labels, captions, and fields in the standalone account stylesheet.
+
 ## Verification
 
 Use the Node.js requirement and pnpm version declared in the root `package.json`. Run checks from this repository root.

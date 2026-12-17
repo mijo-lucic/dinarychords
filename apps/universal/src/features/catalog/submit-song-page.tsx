@@ -21,13 +21,13 @@ function SongField({ name, label, value, onChange, maxLength, help, multiline, d
 }) {
   return (
     <View className="gap-2">
-      <Text nativeID={`song-${name}-label`} className="font-semibold text-ink">{label}</Text>
-      {help && <Text nativeID={`song-${name}-help`} className="text-sm text-muted">{help}</Text>}
+      <Text nativeID={`song-${name}-label`} className="text-label font-semibold text-ink">{label}</Text>
+      {help && <Text nativeID={`song-${name}-help`} className="text-caption text-muted">{help}</Text>}
       <TextInput accessibilityLabel={label} aria-labelledby={`song-${name}-label`}
         aria-describedby={help ? `song-${name}-help` : undefined} aria-required
         value={value} onChangeText={onChange} maxLength={maxLength} multiline={multiline} editable={!disabled}
         textAlignVertical={multiline ? 'top' : 'center'} autoCorrect={false}
-        className={`rounded-lg border border-edge bg-panel px-3 py-2.5 text-base text-ink web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-accent ${multiline ? 'min-h-48 font-mono' : 'min-h-11'}`} />
+        className={`rounded-lg border border-edge bg-panel px-3 py-2.5 text-field text-ink web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-accent ${multiline ? 'min-h-48 font-mono' : 'min-h-11'}`} />
     </View>
   );
 }
@@ -85,13 +85,13 @@ export default function SubmitSongPage() {
   return (
     <AccountPage title={copy.submit}>
       {receipt ? <>
-        <Text role="status" className="text-ink">{receipt.status === 'published' ? copy.published : receipt.status === 'rejected' ? copy.rejected : copy.queued}</Text>
+        <Text role="status" className="text-body text-ink">{receipt.status === 'published' ? copy.published : receipt.status === 'rejected' ? copy.rejected : copy.queued}</Text>
         {receipt.songId && <Link href={liveSongPath(receipt.songId)} className={accountLinkClass}>{form.title}</Link>}
         <AccountButton label={copy.sendAnother} onPress={reset} />
       </> : <>
-        <Text className="text-base leading-6 text-muted">{copy.submitIntro}</Text>
+        <Text className="text-body text-muted">{copy.submitIntro}</Text>
         {account.status === 'guest' && <AccountLinks />}
-        <Text role="status" className="text-muted">
+        <Text role="status" className="text-body text-muted">
           {account.status === 'loading' ? copy.checking : guest ? copy.guestMode : `${copy.signedInAs} ${profile?.displayName || profile?.email}`}
         </Text>
         {isMusician && <AccountCheckbox label={copy.guest} checked={optOut} onChange={setOptOut} disabled={pending} />}
@@ -101,7 +101,7 @@ export default function SubmitSongPage() {
         <SongField name="chords" label={copy.chordPro} help={copy.chordHelp} value={form.chordPro}
           onChange={(value) => update('chordPro', value)} maxLength={32_000} disabled={pending} multiline />
         <AccountCheckbox label={copy.rights} checked={form.rightsAttested} onChange={(value) => update('rightsAttested', value)} disabled={pending} />
-        {errors.length > 0 && <Text role="alert" className="text-ink">{errors.join('\n')}</Text>}
+        {errors.length > 0 && <Text role="alert" className="text-body text-ink">{errors.join('\n')}</Text>}
         <AccountButton label={pending ? copy.working : copy.submit} disabled={pending || account.status === 'loading'} onPress={submit} primary />
       </>}
     </AccountPage>

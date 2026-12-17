@@ -17,11 +17,14 @@ public sealed class DinaricChordsDbContext(DbContextOptions<DinaricChordsDbConte
     internal DbSet<ArrangementRevision> ArrangementRevisions => Set<ArrangementRevision>();
     protected override Version SchemaVersion => IdentitySchemaVersions.Version1;
 
+    internal static string NormalizeSearchText(string value) => throw new NotSupportedException();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         CatalogMappings.Configure(modelBuilder);
         ArrangementMappings.Configure(modelBuilder);
         IdentityMappings.Configure(modelBuilder);
+        modelBuilder.HasDbFunction(() => NormalizeSearchText(default!)).HasSchema("search").HasName("normalize");
     }
 }

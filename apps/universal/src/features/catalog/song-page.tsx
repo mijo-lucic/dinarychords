@@ -24,11 +24,11 @@ export function SongPage({ song, live = false }: { song: PublicSong; live?: bool
         {!live && <meta property="og:url" content={url} />}
       </Head>
 
-      <View className="mb-7 gap-2 sm:mb-9">
-        <Text role="heading" aria-level={1} className="text-4xl font-bold leading-tight tracking-tight text-ink sm:text-6xl">
+      <View className="mb-4 gap-1 sm:mb-5">
+        <Text role="heading" aria-level={1} className="text-page-title font-bold tracking-tight text-ink">
           {song.title}
         </Text>
-        <Text className="text-lg text-muted sm:text-xl">{song.artist}</Text>
+        <Text className="text-body text-muted">{song.artist}</Text>
       </View>
 
       <ChordViewer key={path} {...song} />

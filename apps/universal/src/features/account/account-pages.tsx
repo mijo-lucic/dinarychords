@@ -28,16 +28,16 @@ export function ProfilePage() {
 
   return (
     <AccountPage title={copy.account}>
-      {account.status === 'loading' && <Text role="status" className="text-muted">{copy.checking}</Text>}
+      {account.status === 'loading' && <Text role="status" className="text-body text-muted">{copy.checking}</Text>}
       {account.status === 'error' && <>
-        <Text role="alert" className="text-muted">{copy.unavailable}</Text>
+        <Text role="alert" className="text-body text-muted">{copy.unavailable}</Text>
         <AccountButton label={messages.retry} onPress={reload} />
       </>}
       {account.status === 'guest' && <AccountLinks />}
       {profile && <View className="gap-2 rounded-2xl border border-edge bg-panel p-5">
-        {profile.displayName && <Text className="text-lg font-semibold text-ink">{profile.displayName}</Text>}
-        <Text className="text-base text-ink">{profile.email}</Text>
-        <Text className="text-muted">{profile.roles.map((role) => role === administratorRole ? copy.administrator : role === musicianRole ? copy.musician : role).join(' · ')}</Text>
+        {profile.displayName && <Text className="text-section-title font-semibold text-ink">{profile.displayName}</Text>}
+        <Text className="text-body text-ink">{profile.email}</Text>
+        <Text className="text-body text-muted">{profile.roles.map((role) => role === administratorRole ? copy.administrator : role === musicianRole ? copy.musician : role).join(' · ')}</Text>
         <Link href={browserSession.manageUrl} className={accountLinkClass}>{copy.manage}</Link>
         {isAdministrator && <Link href="/pregled-prijava" className={accountLinkClass}>{copy.review}</Link>}
         <Link href="/odjava" className={accountLinkClass}>{copy.logout}</Link>
@@ -68,12 +68,12 @@ export function LogoutPage() {
 
   return (
     <AccountPage title={copy.logout}>
-      {account.status === 'loading' && <Text role="status" className="text-muted">{copy.checking}</Text>}
+      {account.status === 'loading' && <Text role="status" className="text-body text-muted">{copy.checking}</Text>}
       {account.status === 'guest' && <>
-        <Text role="status" className="text-muted">{copy.signedOut}</Text>
+        <Text role="status" className="text-body text-muted">{copy.signedOut}</Text>
         <Link href="/pjesme" className={accountLinkClass}>{messages.browseCatalog}</Link>
       </>}
-      {(failed || account.status === 'error') && <Text role="alert" className="text-muted">{copy.unavailable}</Text>}
+      {(failed || account.status === 'error') && <Text role="alert" className="text-body text-muted">{copy.unavailable}</Text>}
       {account.status === 'error' && <AccountButton label={messages.retry} onPress={reload} />}
       {account.status === 'signed-in' && <AccountButton label={pending ? copy.working : copy.logout} disabled={pending} onPress={logout} primary />}
     </AccountPage>

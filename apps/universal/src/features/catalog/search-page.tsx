@@ -29,14 +29,14 @@ function SearchForm({ query }: { query: string }) {
 
   return (
     <View className="gap-2">
-      <Text nativeID="catalog-search-label" className="text-sm font-semibold text-ink">{messages.searchInput}</Text>
+      <Text nativeID="catalog-search-label" className="text-label font-semibold text-ink">{messages.searchInput}</Text>
       <View className="flex-row flex-wrap items-center gap-2">
         <TextInput
           aria-labelledby="catalog-search-label"
           accessibilityLabel={messages.searchInput}
           autoCapitalize="none"
           autoCorrect={false}
-          className="min-h-11 min-w-44 flex-1 rounded-lg border border-edge bg-panel px-3 text-base text-ink web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent"
+          className="min-h-11 min-w-44 flex-1 rounded-lg border border-edge bg-panel px-3 text-field text-ink web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent"
           maxLength={maxQueryLength}
           onChangeText={setInput}
           onSubmitEditing={submit}
@@ -44,7 +44,7 @@ function SearchForm({ query }: { query: string }) {
           value={input}
         />
         <Pressable accessibilityRole="button" className={buttonClass} onPress={submit}>
-          <Text className="font-semibold text-accent">{messages.searchButton}</Text>
+          <Text className="text-label font-semibold text-accent">{messages.searchButton}</Text>
         </Pressable>
       </View>
     </View>
@@ -60,15 +60,15 @@ function SearchResult({ hit }: { hit: SearchHit }) {
     : undefined;
 
   return (
-    <View role="listitem" className="gap-1 rounded-xl border border-edge bg-panel px-4 py-3 sm:px-6">
+    <View role="listitem" className="gap-1 rounded-xl border border-edge bg-panel px-4 py-2.5 sm:px-6">
       {chordPath ? (
-        <Link href={chordPath} className={`${linkClass} self-start text-lg font-semibold`}>{hit.title}</Link>
+        <Link href={chordPath} className={`${linkClass} self-start text-body font-semibold`}>{hit.title}</Link>
       ) : (
-        <Text className="text-lg font-semibold text-ink">{hit.title}</Text>
+        <Text className="text-body font-semibold text-ink">{hit.title}</Text>
       )}
-      <Text className="text-sm text-muted">{isSong ? hit.artist : messages.artist}</Text>
+      <Text className="text-caption text-muted">{isSong ? hit.artist : messages.artist}</Text>
       {isSong && !chordPath && (
-        <Text className="text-sm text-muted">
+        <Text className="text-caption text-muted">
           {messages.chordsUnpublished}
         </Text>
       )}
@@ -117,19 +117,19 @@ function SearchResults({ query, page }: { query: string; page: number }) {
     const { items, nextPage } = state.results;
     return (
       <View className="gap-4">
-        <Text role="status" className="text-muted">
+        <Text role="status" className="text-body text-muted">
           {items.length ? messages.searchResults(query) : messages.noSearchResults(query)}
         </Text>
         {items.length > 0 && (
-          <View role="list" className="gap-3">
+          <View role="list" className="gap-2">
             {items.map((hit) => <SearchResult key={`${hit.kind}-${hit.id}`} hit={hit} />)}
           </View>
         )}
         {(page > 1 || nextPage !== null) && (
           <View role="navigation" aria-label={messages.resultPages} className="flex-row flex-wrap items-center gap-4">
-            {page > 1 && <Link href={searchHref(query, page - 1)} className={`${linkClass} py-2`}>{messages.previousPage}</Link>}
-            <Text className="text-sm text-muted">{messages.pageNumber(formatInteger(page))}</Text>
-            {nextPage !== null && <Link href={searchHref(query, nextPage)} className={`${linkClass} py-2`}>{messages.nextPage}</Link>}
+            {page > 1 && <Link href={searchHref(query, page - 1)} className={`${linkClass} py-2 text-label`}>{messages.previousPage}</Link>}
+            <Text className="text-caption text-muted">{messages.pageNumber(formatInteger(page))}</Text>
+            {nextPage !== null && <Link href={searchHref(query, nextPage)} className={`${linkClass} py-2 text-label`}>{messages.nextPage}</Link>}
           </View>
         )}
       </View>
@@ -139,16 +139,16 @@ function SearchResults({ query, page }: { query: string; page: number }) {
   if (state.status === 'error') {
     return (
       <View className="gap-2">
-        <Text role="status" className="text-muted">{messages.searchUnavailable}</Text>
+        <Text role="status" className="text-body text-muted">{messages.searchUnavailable}</Text>
         <Pressable accessibilityRole="button" className={`${buttonClass} self-start`} onPress={retry}>
-          <Text className="font-semibold text-accent">{messages.retry}</Text>
+          <Text className="text-label font-semibold text-accent">{messages.retry}</Text>
         </Pressable>
       </View>
     );
   }
 
   return (
-    <Text role="status" className="text-muted">
+    <Text role="status" className="text-body text-muted">
       {state.status === 'loading' ? messages.searching : messages.invalidSearch}
     </Text>
   );
@@ -173,13 +173,13 @@ export default function SearchPage() {
         <title>{`${messages.search} | DinaricChords`}</title>
         <meta name="robots" content="noindex,follow" />
       </Head>
-      <View className="gap-5">
-        <Text role="heading" aria-level={1} className="text-4xl font-bold leading-tight tracking-tight text-ink sm:text-6xl">
+      <View className="gap-4">
+        <Text role="heading" aria-level={1} className="text-page-title font-bold tracking-tight text-ink">
           {messages.search}
         </Text>
         <SearchForm key={query} query={query} />
         {query !== '' && (query.length > maxQueryLength || query.includes('\0') ? (
-          <Text role="status" className="text-muted">{messages.searchLength(formatInteger(maxQueryLength))}</Text>
+          <Text role="status" className="text-body text-muted">{messages.searchLength(formatInteger(maxQueryLength))}</Text>
         ) : (
           <SearchResults key={JSON.stringify([query, page])} query={query} page={page} />
         ))}

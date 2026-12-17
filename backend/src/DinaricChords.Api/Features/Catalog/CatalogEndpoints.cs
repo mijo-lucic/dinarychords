@@ -19,14 +19,33 @@ internal static class CatalogEndpoints
     }
 
     private static async Task<Results<Ok<SongPage>, ValidationProblem>> ListSongsAsync(
-        ICatalogQueries catalog, CancellationToken cancellationToken, int page = 1, int pageSize = 25)
+        ICatalogQueries catalog, CancellationToken cancellationToken, int page = 1, int pageSize = 25,
+        string? artist = null, string? initial = null)
     {
         if (Paging.Validate(page, pageSize) is { } problem)
         {
             return problem;
         }
 
-        return TypedResults.Ok(await catalog.ListAsync(page, pageSize, cancellationToken));
+        var artistName = artist?.Trim();
+        if (artistName is { Length: > 200 } || artistName?.Contains('\0') == true)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["artist"] = ["Enter a valid artist name of at most 200 characters."],
+            });
+        }
+
+        var artistInitial = string.IsNullOrWhiteSpace(initial) ? null : ArtistInitial.Parse(initial);
+        if (!string.IsNullOrWhiteSpace(initial) && artistInitial is null)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["initial"] = ["Select an initial from the Latin catalog alphabet."],
+            });
+        }
+
+        return TypedResults.Ok(await catalog.ListAsync(page, pageSize, artistName, artistInitial, cancellationToken));
     }
 
     private static async Task<Results<Ok<ArtistPage>, ValidationProblem>> ListArtistsAsync(

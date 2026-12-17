@@ -1,4 +1,7 @@
 @inject IConfiguration Configuration
+@{
+    var webOrigin = Configuration["Identity:WebOrigin"]?.TrimEnd('/');
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -9,7 +12,14 @@
     <link rel="stylesheet" href="/account.css" />
 </head>
 <body>
-    <header><a href="@Configuration["Identity:WebOrigin"]">Dinaric<span>Chords</span></a></header>
+    <header><a href="@webOrigin">Dinaric<span>Chords</span></a></header>
     <main>@RenderBody()</main>
+    <footer>
+        <a href="@(webOrigin + "/")">© DinaricChords</a>
+        <nav aria-label="Footer navigation">
+            <a href="@(webOrigin + "/pjesme")">Song catalog</a>
+            <a href="@(webOrigin + "/pretraga")">Search</a>
+        </nav>
+    </footer>
 </body>
 </html>

@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useLocale } from './locale-provider';
 import { localeChoices, locales, parseLocale } from './locales';
 
-const selectClass = 'min-h-11 max-w-full cursor-pointer rounded-md border border-edge bg-panel px-2 text-sm font-semibold text-ink hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
+const selectClass = 'min-h-11 max-w-full cursor-pointer rounded-md border border-edge bg-panel px-2 text-label font-semibold text-ink hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent';
 
 export function LocaleControl() {
   const { locale, messages, selectLocale } = useLocale();

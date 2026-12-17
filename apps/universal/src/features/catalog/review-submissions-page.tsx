@@ -33,11 +33,11 @@ function ReviewCard({ item, onReview }: { item: PendingSubmission; onReview: (re
 
   return (
     <View className="gap-3 rounded-2xl border border-edge bg-panel p-5" role="listitem">
-      <Text role="heading" aria-level={2} className="text-xl font-bold text-ink">{item.title}</Text>
-      <Text className="text-muted">{[item.artist, item.originalKey, item.isGuest ? copy.guest : copy.musician].join(' · ')}</Text>
-      <Text selectable className="rounded-lg bg-canvas p-3 font-mono leading-6 text-ink">{item.chordPro}</Text>
+      <Text role="heading" aria-level={2} className="text-section-title font-bold text-ink">{item.title}</Text>
+      <Text className="text-body text-muted">{[item.artist, item.originalKey, item.isGuest ? copy.guest : copy.musician].join(' · ')}</Text>
+      <Text selectable className="rounded-lg bg-canvas p-3 font-mono text-reading text-ink">{item.chordPro}</Text>
       <AccountCheckbox label={copy.clearRights} checked={rights} onChange={setRights} disabled={busy} />
-      {error !== '' && <Text role="alert" className="text-ink">{error}</Text>}
+      {error !== '' && <Text role="alert" className="text-body text-ink">{error}</Text>}
       <View className="flex-row flex-wrap gap-3">
         <AccountButton label={busy ? copy.working : copy.publish} onPress={() => void review('publish')} disabled={!rights || busy} primary />
         <AccountButton label={copy.reject} onPress={() => void review('reject')} disabled={busy} />
@@ -74,14 +74,14 @@ function Queue() {
 
   return <>
     {receipt && <View className="gap-1">
-      <Text role="status" className="text-ink">{receipt.songId ? copy.published : copy.rejected}</Text>
+      <Text role="status" className="text-body text-ink">{receipt.songId ? copy.published : copy.rejected}</Text>
       {receipt.songId && <Link href={liveSongPath(receipt.songId)} className={accountLinkClass}>{messages.catalog}</Link>}
     </View>}
     {failure !== undefined ? <>
-      <Text role="alert" className="text-muted">{failure === 401 || failure === 403 ? copy.signInAgain : copy.unavailable}</Text>
+      <Text role="alert" className="text-body text-muted">{failure === 401 || failure === 403 ? copy.signInAgain : copy.unavailable}</Text>
       <AccountButton label={messages.retry} onPress={() => load(page)} />
-    </> : !queue ? <Text role="status" className="text-muted">{copy.loading}</Text> : <>
-      {queue.items.length === 0 && <Text role="status" className="text-muted">{copy.empty}</Text>}
+    </> : !queue ? <Text role="status" className="text-body text-muted">{copy.loading}</Text> : <>
+      {queue.items.length === 0 && <Text role="status" className="text-body text-muted">{copy.empty}</Text>}
       <View role="list" className="gap-4">
         {queue.items.map((item) => <ReviewCard key={item.id} item={item} onReview={(result) => {
           setReceipt(result);
@@ -103,10 +103,10 @@ export default function ReviewSubmissionsPage() {
 
   return (
     <AccountPage title={copy.review}>
-      {account.status === 'loading' && <Text role="status" className="text-muted">{copy.checking}</Text>}
-      {account.status === 'error' && <Text role="alert" className="text-muted">{copy.unavailable}</Text>}
+      {account.status === 'loading' && <Text role="status" className="text-body text-muted">{copy.checking}</Text>}
+      {account.status === 'error' && <Text role="alert" className="text-body text-muted">{copy.unavailable}</Text>}
       {account.status === 'guest' && <AccountLinks />}
-      {account.status === 'signed-in' && !authorized && <Text role="alert" className="text-muted">{copy.administratorOnly}</Text>}
+      {account.status === 'signed-in' && !authorized && <Text role="alert" className="text-body text-muted">{copy.administratorOnly}</Text>}
       {authorized && <Queue />}
     </AccountPage>
   );
