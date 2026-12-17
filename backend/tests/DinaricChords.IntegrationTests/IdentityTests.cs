@@ -160,7 +160,8 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
         Assert.True((await users.CreateAsync(musician)).Succeeded);
         Assert.True((await users.AddToRoleAsync(musician, AccountPolicies.Musician)).Succeeded);
 
-        var input = new NewSongSubmission(Guid.NewGuid(), "Vrtni sastav", "Jantarna svjetlost", "Am", "[Am]Svjetlost u vrtu", true);
+        var input = new NewSongSubmission(Guid.NewGuid(), "Vrtni sastav", "Jantarna svjetlost", "Am",
+            "{dc_bpm: 80}\n{dc_meter: 6/8}\n{start_of_verse}\n{dc_bars: 4}\n[Am]Svjetlost u vrtu", true);
         const string path = SubmissionEndpoints.Path;
         using var invalid = await http.PostAsJsonAsync(path, input with { RightsAttested = false, ChordPro = "[Am" });
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
@@ -321,7 +322,7 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
         using var stale = await SendAsync(http, HttpMethod.Post, submitUrl, cookies, csrfToken,
             body: new SongDraftSubmission(complete, true));
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
-        var submission = new SongDraftSubmission(complete with { Version = current.Version, ChordPro = "[Am]Tišina u vrtu" }, true);
+        var submission = new SongDraftSubmission(complete with { Version = current.Version, ChordPro = "{dc_duration: 120}\n[Am]Tišina u vrtu" }, true);
         using var foreignSubmit = await SendAsync(http, HttpMethod.Post, submitUrl, bearer: reviewerToken, body: submission);
         Assert.Equal(HttpStatusCode.NotFound, foreignSubmit.StatusCode);
         var requests = await Task.WhenAll(

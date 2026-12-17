@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useLocale } from '../../localization/locale-provider';
 import type { PublicSong } from './catalog';
 import { ChordSheet } from './chord-sheet';
+import { Performance } from './performance.web';
 
 const maxSemitones = 12;
 
@@ -49,6 +50,8 @@ export function ChordViewer({ title, artist, originalKey, chordPro }: Pick<Publi
   return (
     <View className="gap-5 md:flex-row-reverse md:items-start">
       <View className="rounded-2xl border border-edge bg-panel p-5 md:w-[284px] md:shrink-0">
+        {song.sections.some(s => s.lines.length) && <Performance key={chordPro} source={chordPro}
+          sections={song.sections} title={song.title} songKey={currentKey} semitones={semitones} />}
         <Text role="heading" aria-level={2} className="text-section-title font-semibold text-ink">{messages.transpose}</Text>
 
         <View className="mt-4 flex-row items-center justify-between gap-3">

@@ -11,6 +11,7 @@ import { AccountButton, AccountCheckbox, accountLinkClass, AccountPage } from '.
 import { AccountApiError, browserSession } from '../account/browser-session';
 import { liveSongPath } from './catalog-paths';
 import { ChordPreview } from './chord-sheet';
+import { TimingSummary } from './timing-fields.web';
 import { SongDraftsList } from './song-drafts-list';
 import { useSubmissionCopy } from './submission-copy';
 
@@ -78,6 +79,7 @@ function SubmissionCard({ item, review, onReview }: {
         {item.songId && <Link href={liveSongPath(item.songId)} className={accountLinkClass}>{copy.openSong}</Link>}
       </View>
       {open && <>
+        <TimingSummary source={item.chordPro} />
         <AccountButton label={source ? copy.hideSource : copy.showSource} expanded={source} onPress={() => setSource(!source)} />
         <View className="max-h-96 rounded-lg bg-canvas p-3 web:overflow-auto" tabIndex={0} role="region"
           accessibilityLabel={source ? copy.source : copy.preview}>

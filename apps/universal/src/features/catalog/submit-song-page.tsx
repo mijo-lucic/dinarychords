@@ -1,3 +1,5 @@
+import { scanSheet } from '@dinaric-chords/chords';
+import { readTiming } from '@dinaric-chords/chords/performance';
 import { randomUUID } from 'expo-crypto';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -13,6 +15,7 @@ import { AccountApiError, browserSession } from '../account/browser-session';
 import { liveSongPath } from './catalog-paths';
 import { ChordEditor } from './chord-editor.web';
 import { useSubmissionCopy } from './submission-copy';
+import { usePerformanceCopy } from './performance-copy';
 import { emptyDraftContent, useDraftAutosave } from './use-draft-autosave';
 
 const emptyForm = { ...emptyDraftContent, rightsAttested: false };
@@ -39,6 +42,7 @@ function SongEditor({ initialDraft }: { initialDraft?: SongDraftDetails }) {
   const { account } = useAccount();
   const copy = useAccountCopy();
   const editor = useSubmissionCopy();
+  const { t } = usePerformanceCopy();
   const [form, setForm] = useState<SongInput>(() => initialDraft ? {
     artist: initialDraft.artist, title: initialDraft.title, originalKey: initialDraft.originalKey,
     chordPro: initialDraft.chordPro, rightsAttested: false,
@@ -80,6 +84,11 @@ function SongEditor({ initialDraft }: { initialDraft?: SongDraftDetails }) {
 
   async function submit() {
     if (awaitingSave) return;
+    const timingErrors = readTiming(scanSheet(form.chordPro)).errors;
+    if (timingErrors.length) {
+      setErrors([t('invalid') + ' ' + timingErrors.join(', ')]);
+      return;
+    }
     if (![form.artist, form.title, form.originalKey, form.chordPro].every((value) => value.trim()) || !form.rightsAttested) {
       setErrors([copy.required]);
       return;

@@ -4,6 +4,7 @@ import { useDeferredValue, useRef, useState } from 'react';
 import { useLocale } from '../../localization/locale-provider';
 import { ChordPreview } from './chord-sheet';
 import { useSubmissionCopy } from './submission-copy';
+import { TimingEditor } from './timing-fields.web';
 
 const chords = ['C', 'D', 'Dm', 'E', 'Em', 'F', 'G', 'A', 'Am', 'B7'];
 const maxLength = 32_000;
@@ -59,6 +60,19 @@ export function ChordEditor({ value, onChange, disabled }: {
   return (
     <section aria-labelledby="chord-editor-title" className="flex flex-col gap-4">
       <h2 id="chord-editor-title" className="text-section-title font-semibold text-ink">{copy.arrangement}</h2>
+      <TimingEditor source={value} disabled={disabled} update={next => {
+        if (next.length > maxLength) { setError(copy.sourceLimit); return; }
+        setError('');
+        const input = source.current;
+        if (input) {
+          const offset = input.selectionStart;
+          const suffix = value.slice(offset);
+          const cursor = next.endsWith(suffix) ? next.length - suffix.length : offset;
+          const end = cursor + input.selectionEnd - offset;
+          requestAnimationFrame(() => input.setSelectionRange(cursor, end));
+        }
+        onChange(next);
+      }} />
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3 rounded-2xl border border-edge bg-panel p-4">
           <label htmlFor="chord-source" className="text-label font-semibold text-ink">{copy.source}</label>

@@ -4,6 +4,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="../../../packages/chords/test/timing.json" Link="timing.json" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/DinaricChords.Api/DinaricChords.Api.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

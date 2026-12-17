@@ -4,7 +4,9 @@ import { Text, View } from 'react-native';
 
 import { useLocale } from '../../localization/locale-provider';
 
-export function ChordSheet({ sections, semitones = 0 }: { sections: ChordSection[]; semitones?: number }) {
+export function ChordSheet({ sections, semitones = 0, performing = false }: {
+  sections: ChordSection[]; semitones?: number; performing?: boolean;
+}) {
   const { messages } = useLocale();
   return (
     <View className="gap-5">
@@ -14,7 +16,7 @@ export function ChordSheet({ sections, semitones = 0 }: { sections: ChordSection
             {section.kind === 'chorus' ? messages.chorus : messages.verse}
           </Text>
           {section.lines.map((line, lineIndex) => (
-            <View key={lineIndex} className="flex-row flex-wrap">
+            <View key={lineIndex} nativeID={performing ? `score-${sectionIndex}-${lineIndex}` : undefined} className="flex-row flex-wrap">
               {line.map(({ chord, lyric }, segmentIndex) => (
                 <View key={segmentIndex} className="max-w-full">
                   <View className="min-h-[1.3125rem]">

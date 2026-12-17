@@ -7,7 +7,7 @@ public sealed record SubmissionItem(Guid Id, bool IsGuest, string Artist, string
     string ChordPro, DateTimeOffset SubmittedAt, SubmissionStatus Status, DateTimeOffset? ReviewedAt, Guid? SongId);
 public sealed record SubmissionPage(IReadOnlyList<SubmissionItem> Items, int? NextPage);
 
-public enum SubmissionConflict { RequestId, DuplicateSong, AlreadyReviewed, ConcurrentChange, DraftChanged }
+public enum SubmissionConflict { RequestId, DuplicateSong, AlreadyReviewed, ConcurrentChange, DraftChanged, InvalidArrangement }
 public sealed record SubmissionResult(SubmissionReceipt? Receipt, SubmissionConflict? Conflict = null);
 
 public sealed record SongDraftUpdate(int Version, string Artist, string Title, string OriginalKey, string ChordPro);

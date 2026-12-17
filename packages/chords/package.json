@@ -2,7 +2,10 @@
   "name": "@dinaric-chords/chords",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./performance": "./src/performance.ts"
+  },
   "scripts": {
     "test": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test"
   }

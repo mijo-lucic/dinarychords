@@ -78,7 +78,7 @@ internal static partial class SubmissionEndpoints
         if (!ChordProSubmission.IsValidKey(originalKey)) errors["originalKey"] = ["Enter a musical key such as C, F# or Am."];
         if (!ChordProSubmission.IsValid(chordPro, title, artist, originalKey))
         {
-            errors["chordPro"] = ["Enter a ChordPro arrangement with bracketed chords, matching metadata and up to 32,000 characters."];
+            errors["chordPro"] = ["Enter a ChordPro arrangement with bracketed chords, matching metadata, valid optional performance timing and up to 32,000 characters."];
         }
         if (!rightsAttested) errors["rightsAttested"] = ["Confirm that you have permission to share this material."];
     }
@@ -147,6 +147,7 @@ internal static partial class SubmissionEndpoints
         SubmissionConflict.RequestId => "This request ID was already used for a different submission.",
         SubmissionConflict.AlreadyReviewed => "This submission has already been reviewed.",
         SubmissionConflict.DraftChanged => "The draft has been changed or submitted since this version was opened.",
+        SubmissionConflict.InvalidArrangement => "The submitted arrangement or its timing is invalid.",
         _ => "The catalog changed while reviewing this submission. Refresh the queue and retry."
     }, statusCode: StatusCodes.Status409Conflict,
         type: conflict == SubmissionConflict.DraftChanged ? "urn:dinaricchords:draft-changed" : null);

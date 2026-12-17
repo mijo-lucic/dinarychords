@@ -1,3 +1,4 @@
+using DinaricChords.Arrangements.Application;
 using DinaricChords.Arrangements.Domain;
 using DinaricChords.Catalog.Application;
 using DinaricChords.Catalog.Domain;
@@ -74,6 +75,9 @@ internal sealed partial class SongSubmissions(DinaricChordsDbContext db) : ISong
         Guid? songId = null;
         if (publish)
         {
+            if (!ChordProSubmission.IsValid(submission.ChordPro, submission.Title, submission.Artist, submission.OriginalKey))
+                return new(null, SubmissionConflict.InvalidArrangement);
+
             var artistSlug = SongSubmission.Slug(submission.Artist);
             var songSlug = SongSubmission.Slug(submission.Title);
             var artist = await db.Artists.SingleOrDefaultAsync(row => row.Slug == artistSlug, cancellationToken);
