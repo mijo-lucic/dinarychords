@@ -1,7 +1,7 @@
 import { Link, usePathname, type Href } from 'expo-router';
 import { Image, Pressable, Text, View } from 'react-native';
 
-import { catalogPath, searchPath } from '../features/catalog/catalog-paths';
+import { artistsPath, catalogPath, searchPath } from '../features/catalog/catalog-paths';
 import { useLocale } from '../localization/locale-provider';
 
 const siteLogo = require('../../assets/logo.png');
@@ -65,6 +65,7 @@ export function SiteFooter({ expanded }: { expanded: boolean }) {
 
           <View role="navigation" aria-label={messages.footerNavigation} className="-ml-2.5 min-w-0 shrink flex-row flex-wrap md:justify-end">
             <FooterLink href={catalogPath} label={messages.catalog} />
+            <FooterLink href={artistsPath} label={messages.artists} />
             <FooterLink href={searchPath} label={messages.search} />
             {expanded && <FooterLink href="/dodaj-pjesmu" label={messages.addSong} />}
           </View>

@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import demoSongs from '../../../packages/catalog-data/demo-songs.json' with { type: 'json' };
-import { catalogPath, publicUrl, songPath } from '../src/features/catalog/catalog-paths.ts';
+import { artistPath, artistsPath, catalogPath, publicUrl, songPath } from '../src/features/catalog/catalog-paths.ts';
 import { fetchCatalogSnapshot } from './catalog-snapshot.mjs';
 
 const args = process.argv.slice(2);
@@ -43,7 +43,8 @@ try {
   if (expo.status !== 0) {
     process.exitCode = expo.status ?? 1;
   } else if (!values.help) {
-    const paths = ['/', catalogPath, ...songs.map(songPath)];
+    const profiles = new Set(songs.map(({ artistSlug }) => artistPath(artistSlug)));
+    const paths = ['/', catalogPath, artistsPath, ...profiles, ...songs.map(songPath)];
     const locations = paths.map((path) => `  <url><loc>${publicUrl(path)}</loc></url>`).join('\n');
     const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locations}\n</urlset>\n`;
     await writeFile(join(values['output-dir'] ?? 'dist', 'sitemap.xml'), sitemap);

@@ -8,6 +8,7 @@ import Plus from 'lucide-react-native/icons/plus';
 import Search from 'lucide-react-native/icons/search';
 import UserRound from 'lucide-react-native/icons/user-round';
 import UserRoundPlus from 'lucide-react-native/icons/user-round-plus';
+import Users from 'lucide-react-native/icons/users';
 import X from 'lucide-react-native/icons/x';
 import { useCallback, useEffect, useState, type PropsWithChildren } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
@@ -15,7 +16,7 @@ import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useAccountCopy } from '../features/account/account-copy';
 import { useAccount } from '../features/account/account-provider';
 import { browserSession } from '../features/account/browser-session';
-import { catalogPath, searchPath } from '../features/catalog/catalog-paths';
+import { artistsPath, catalogPath, searchPath } from '../features/catalog/catalog-paths';
 import { LocaleControl } from '../localization/locale-control';
 import { useLocale } from '../localization/locale-provider';
 import { MobileSidebar } from './mobile-sidebar';
@@ -59,6 +60,7 @@ function SidebarLinks({ onSelect }: { onSelect?: () => void }) {
   return (
     <View role="navigation" aria-label={messages.mainNavigation} className="gap-1">
       <SidebarLink href={catalogPath} label={messages.catalog} Icon={ListMusic} active={pathname === catalogPath} onSelect={onSelect} />
+      <SidebarLink href={artistsPath} label={messages.artists} Icon={Users} active={pathname === artistsPath} onSelect={onSelect} />
       <SidebarLink href="/dodaj-pjesmu" label={messages.addSong} Icon={Plus} active={pathname === '/dodaj-pjesmu'} onSelect={onSelect} />
       <View className="mt-2 gap-1 border-t border-edge pt-3">
         {account.status === 'signed-in' ? (

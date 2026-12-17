@@ -4,7 +4,12 @@ type SongSlugs = {
 };
 
 export const catalogPath = '/pjesme';
+export const artistsPath = '/izvodjaci';
 export const searchPath = '/pretraga';
+
+export function artistPath(artistSlug: string) {
+  return `${artistsPath}/${encodeURIComponent(artistSlug)}` as const;
+}
 
 export function liveSongPath(id: string) {
   return { pathname: '/pjesma', params: { id } } as const;

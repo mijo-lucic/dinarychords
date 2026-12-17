@@ -1,7 +1,7 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import Head from 'expo-router/head';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { listSongs, type SongPage } from '../../../../../packages/api-client/src/catalog';
 import { PublicPage } from '../../components/public-page';
@@ -13,6 +13,7 @@ import {
   CatalogFilterControls, catalogHref, matchesCatalogFilters, parseArtistFilter, parseArtistInitial, type CatalogFilters,
 } from './catalog-filters';
 import { liveSongPath } from './catalog-paths';
+import { SongListItem } from './song-list-item';
 
 function CatalogList({ page, filters }: { page: number; filters: CatalogFilters }) {
   const { messages, formatInteger } = useLocale();
@@ -52,20 +53,7 @@ function CatalogList({ page, filters }: { page: number; filters: CatalogFilters 
     ) : (
       <View role="list" className="gap-2">
         {songs.map((song) => (
-          <View key={`${song.artistSlug}/${song.songSlug}`} role="listitem">
-            <Link href={song.path} asChild>
-              <Pressable accessibilityRole="link"
-                className="flex-row items-center justify-between gap-4 rounded-xl border border-edge bg-panel px-4 py-2.5 active:bg-accent-panel sm:px-6 web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:border-accent">
-                <View className="min-w-0 flex-1 gap-0.5">
-                  <Text className="text-body font-semibold text-ink">{song.title}</Text>
-                  <Text className="text-caption text-muted">{song.artist}</Text>
-                </View>
-                {song.key && <Text accessibilityLabel={messages.keyLabel(song.key)} className="rounded-md bg-accent-panel px-2.5 py-1.5 font-mono text-label font-semibold text-accent">
-                  {song.key}
-                </Text>}
-              </Pressable>
-            </Link>
-          </View>
+          <SongListItem key={`${song.artistSlug}/${song.songSlug}`} path={song.path} title={song.title} artist={song.artist} originalKey={song.key} />
         ))}
       </View>
     )}

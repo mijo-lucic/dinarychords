@@ -6,8 +6,9 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { searchCatalog, type SearchHit, type SearchPage as SearchResponse } from '../../../../../packages/api-client/src/catalog';
 import { PublicPage } from '../../components/public-page';
 import { useLocale } from '../../localization/locale-provider';
+import { findPublicArtist } from '../artists/artist-catalog';
 import { findPublicSong } from './catalog';
-import { liveSongPath, searchPath, songPath } from './catalog-paths';
+import { artistPath, liveSongPath, searchPath, songPath } from './catalog-paths';
 
 const maxQueryLength = 120;
 const buttonClass = 'min-h-11 items-center justify-center rounded-lg border border-edge bg-panel px-4 active:bg-accent-panel web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:border-accent';
@@ -58,11 +59,12 @@ function SearchResult({ hit }: { hit: SearchHit }) {
   const chordPath = isSong && hasPublicArrangement
     ? songSlug && findPublicSong(artistSlug, songSlug) ? songPath({ artistSlug, songSlug }) : liveSongPath(hit.id)
     : undefined;
+  const resultPath = !isSong && findPublicArtist(artistSlug) ? artistPath(artistSlug) : chordPath;
 
   return (
     <View role="listitem" className="gap-1 rounded-xl border border-edge bg-panel px-4 py-2.5 sm:px-6">
-      {chordPath ? (
-        <Link href={chordPath} className={`${linkClass} self-start text-body font-semibold`}>{hit.title}</Link>
+      {resultPath ? (
+        <Link href={resultPath} className={`${linkClass} self-start text-body font-semibold`}>{hit.title}</Link>
       ) : (
         <Text className="text-body font-semibold text-ink">{hit.title}</Text>
       )}
