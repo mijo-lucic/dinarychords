@@ -156,6 +156,12 @@ public sealed class CatalogContractTests(PostgreSqlFixture postgres) : IClassFix
         using var absent = await ReadJsonAsync($"{Songs}/{metadataOnly.Id}/arrangements");
         Assert.Empty(absent.RootElement.EnumerateArray());
 
+        using var artistSongs = await ReadJsonAsync($"/api/v1/artists/{artist.Id}/songs");
+        var listedSongs = artistSongs.RootElement.GetProperty("items").EnumerateArray().ToArray();
+        Assert.Equal(new[] { metadataOnly.Id, publicSong.Id }, listedSongs.Select(item => item.GetProperty("id").GetGuid()));
+        Assert.Equal(JsonValueKind.Null, listedSongs[0].GetProperty("originalKey").ValueKind);
+        Assert.Equal(publicRevision.OriginalKey, listedSongs[1].GetProperty("originalKey").GetString());
+
         foreach (var path in new[] { $"{Songs}/{privateSong.Id}", $"{Songs}/{privateSong.Id}/arrangements",
                      $"{Songs}/{Guid.Empty}", $"/api/v1/arrangements/{draftOnly.Id}",
                      $"/api/v1/arrangements/{uncleared.Id}", $"/api/v1/arrangements/{hiddenParent.Id}" })
@@ -184,9 +190,16 @@ public sealed class CatalogContractTests(PostgreSqlFixture postgres) : IClassFix
         var artist = Assert.Single(page.RootElement.GetProperty("items").EnumerateArray());
         Assert.Equal(publicArtist.Id, artist.GetProperty("id").GetGuid());
         Assert.Equal(publicArtist.Slug, artist.GetProperty("slug").GetString());
+        Assert.Equal(1, artist.GetProperty("songCount").GetInt32());
 
         using var detail = await ReadJsonAsync($"{artistsPath}/{publicArtist.Id}");
         Assert.Equal(publicArtist.Name, detail.RootElement.GetProperty("name").GetString());
+
+        using var bySlug = await ReadJsonAsync($"{artistsPath}/by-slug/{publicArtist.Slug}");
+        Assert.Equal(publicArtist.Id, bySlug.RootElement.GetProperty("id").GetGuid());
+        using var filtered = await ReadJsonAsync($"{artistsPath}?name=SVJETLA&pageSize=1");
+        Assert.Equal(otherArtist.Id, Assert.Single(filtered.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        Assert.Equal(JsonValueKind.Null, filtered.RootElement.GetProperty("nextPage").ValueKind);
 
         using var songs = await ReadJsonAsync($"{artistsPath}/{publicArtist.Id}/songs");
         var song = Assert.Single(songs.RootElement.GetProperty("items").EnumerateArray());
@@ -194,6 +207,60 @@ public sealed class CatalogContractTests(PostgreSqlFixture postgres) : IClassFix
 
         using var hidden = await ReadJsonAsync($"{artistsPath}/{privateArtist.Id}", HttpStatusCode.NotFound);
         using var hiddenSongs = await ReadJsonAsync($"{artistsPath}/{privateArtist.Id}/songs", HttpStatusCode.NotFound);
+        using var hiddenBySlug = await ReadJsonAsync($"{artistsPath}/by-slug/{privateArtist.Slug}", HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task CanonicalSongReadsFollowChangesToPublicChordRevisions()
+    {
+        const string path = "/akordi/tiha-obala/novi-dan";
+        const string chords = "/api/v1/songs/by-slug/tiha-obala/novi-dan/chords";
+        var artist = new Artist(Guid.NewGuid(), "Tiha obala", "tiha-obala");
+        var song = new Song(Guid.NewGuid(), artist.Id, "Novi dan", "novi-dan", isPublished: true);
+        var arrangement = new Arrangement(Guid.NewGuid(), song.Id);
+        var original = new ArrangementRevision(Guid.NewGuid(), arrangement.Id, "G", "[G]Iznad mirne obale");
+        var updated = new ArrangementRevision(Guid.NewGuid(), arrangement.Id, "Am", "[Am]Uz novu obalu");
+        var uncleared = new Arrangement(Guid.NewGuid(), song.Id, displayOrder: -1);
+        database.AddRange(artist, song, arrangement, original, updated, uncleared,
+            new ArrangementRevision(Guid.NewGuid(), uncleared.Id, "C", "[C]Nacrt bez dozvole", true, false));
+        await database.SaveChangesAsync();
+
+        foreach (var url in new[] { path, chords })
+        {
+            using var missing = await client.GetAsync(url);
+            Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+            Assert.True(missing.Headers.CacheControl?.NoStore);
+        }
+
+        await SetRevisionAsync(original.Id, published: true);
+        using var first = await ReadJsonAsync(chords);
+        Assert.Equal(original.ChordPro, first.RootElement.GetProperty("chordPro").GetString());
+        using var head = await client.SendAsync(new HttpRequestMessage(HttpMethod.Head, path));
+        Assert.Equal(HttpStatusCode.OK, head.StatusCode);
+        Assert.Equal("/_chord-page", Assert.Single(head.Headers.GetValues("X-Accel-Redirect")));
+        Assert.True(head.Headers.CacheControl?.NoStore);
+        using var sitemap = await client.GetAsync("/sitemap-akordi.xml");
+        Assert.Equal("application/xml", sitemap.Content.Headers.ContentType?.MediaType);
+        Assert.True(sitemap.Headers.CacheControl?.NoStore);
+        Assert.Contains(path, await sitemap.Content.ReadAsStringAsync());
+
+        await SetRevisionAsync(original.Id, published: false);
+        await SetRevisionAsync(updated.Id, published: true);
+        using var latest = await ReadJsonAsync(chords);
+        Assert.Equal(updated.ChordPro, latest.RootElement.GetProperty("chordPro").GetString());
+        Assert.Equal(updated.OriginalKey, latest.RootElement.GetProperty("originalKey").GetString());
+
+        await database.Set<Song>().Where(row => row.Id == song.Id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.IsPublished, false));
+        using var withdrawn = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.NotFound, withdrawn.StatusCode);
+        using var withdrawnChords = await client.GetAsync(chords);
+        Assert.Equal(HttpStatusCode.NotFound, withdrawnChords.StatusCode);
+        Assert.DoesNotContain(path, await client.GetStringAsync("/sitemap-akordi.xml"));
+
+        Task<int> SetRevisionAsync(Guid id, bool published) => database.Set<ArrangementRevision>().Where(row => row.Id == id)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.IsPublished, published)
+                .SetProperty(row => row.IsClearedForPublication, published));
     }
 
     [Fact]
@@ -208,9 +275,11 @@ public sealed class CatalogContractTests(PostgreSqlFixture postgres) : IClassFix
         Assert.Equal("ListSongs", operations[Songs]);
         Assert.Equal("GetSong", operations[$"{Songs}/{{id}}"]);
         Assert.Equal("ListSongArrangements", operations[$"{Songs}/{{id}}/arrangements"]);
+        Assert.Equal("GetSongChords", operations[$"{Songs}/by-slug/{{artistSlug}}/{{songSlug}}/chords"]);
         Assert.Equal("GetArrangement", operations["/api/v1/arrangements/{id}"]);
         Assert.Equal("ListArtists", operations["/api/v1/artists"]);
         Assert.Equal("GetArtist", operations["/api/v1/artists/{id}"]);
+        Assert.Equal("GetArtistBySlug", operations["/api/v1/artists/by-slug/{slug}"]);
         Assert.Equal("ListArtistSongs", operations["/api/v1/artists/{id}/songs"]);
         Assert.Equal("SearchCatalog", operations["/api/v1/search"]);
         Assert.Equal("GetMe", operations["/api/v1/users/me"]);

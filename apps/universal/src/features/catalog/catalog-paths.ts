@@ -11,6 +11,10 @@ export function artistPath(artistSlug: string) {
   return `${artistsPath}/${encodeURIComponent(artistSlug)}` as const;
 }
 
+export function liveArtistPath(slug: string) {
+  return { pathname: '/izvodjac', params: { slug } } as const;
+}
+
 export function liveSongPath(id: string) {
   return { pathname: '/pjesma', params: { id } } as const;
 }

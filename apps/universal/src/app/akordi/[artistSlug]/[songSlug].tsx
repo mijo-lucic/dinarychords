@@ -1,18 +1,15 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { SongNotFound } from '../../../components/song-not-found';
-import { findPublicSong, listPublicSongs } from '../../../features/catalog/catalog';
-import { SongPage } from '../../../features/catalog/song-page';
+import { listDemoSongs } from '../../../features/catalog/catalog';
+import { LiveSong } from '../../../features/catalog/live-song-page';
 
-export async function generateStaticParams() {
-  return listPublicSongs().map(({ artistSlug, songSlug }) => ({ artistSlug, songSlug }));
+export function generateStaticParams() {
+  return listDemoSongs().map(({ artistSlug, songSlug }) => ({ artistSlug, songSlug }));
 }
 
 export default function SongRoute() {
   const { artistSlug, songSlug } = useLocalSearchParams();
-  const song = typeof artistSlug === 'string' && typeof songSlug === 'string'
-    ? findPublicSong(artistSlug, songSlug)
-    : undefined;
-
-  return song ? <SongPage song={song} /> : <SongNotFound />;
+  const artist = typeof artistSlug === 'string' ? artistSlug : undefined;
+  const song = typeof songSlug === 'string' ? songSlug : undefined;
+  return <LiveSong key={JSON.stringify([artist, song])} artistSlug={artist} songSlug={song} />;
 }

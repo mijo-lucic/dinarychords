@@ -156,6 +156,7 @@ var v1 = app.MapGroup("/api/v1");
 var songs = v1.MapGroup("/songs").WithTags("Catalog");
 songs.MapCatalogEndpoints();
 songs.MapSongArrangementsEndpoint();
+app.MapChordWebEndpoints();
 v1.MapGroup("/artists").WithTags("Catalog").MapArtistEndpoints();
 v1.MapGroup("/arrangements").WithTags("Arrangements").MapArrangementEndpoints();
 v1.MapGroup("/search").WithTags("Search").MapSearchEndpoints();

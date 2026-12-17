@@ -10,7 +10,8 @@ import { useLocale } from '../../localization/locale-provider';
 import { artistPath, artistsPath, publicUrl, songPath } from '../catalog/catalog-paths';
 import { SongListItem } from '../catalog/song-list-item';
 import { ArtistMonogram, ArtistSongCount } from './artist-card';
-import type { PublicArtist } from './artist-catalog';
+import type { ArtistSong, PublicArtist } from './artist-catalog';
+import { ArtistPagination } from './artist-pagination';
 
 function ArtistHeader({ artist }: { artist: PublicArtist }) {
   return (
@@ -18,13 +19,20 @@ function ArtistHeader({ artist }: { artist: PublicArtist }) {
       <ArtistMonogram name={artist.name} large />
       <View className="min-w-0 flex-1 gap-1">
         <Text role="heading" aria-level={1} className="text-page-title font-bold tracking-tight text-ink">{artist.name}</Text>
-        <ArtistSongCount count={artist.songs.length} />
+        <ArtistSongCount count={artist.songCount} />
       </View>
     </View>
   );
 }
 
-export function ArtistProfilePage({ artist }: { artist: PublicArtist }) {
+export function ArtistProfilePage({ artist, songs, live, page = 1, nextPage = null, onPageChange }: {
+  artist: PublicArtist;
+  songs: readonly ArtistSong[];
+  live: boolean;
+  page?: number;
+  nextPage?: number | null;
+  onPageChange?: (page: number) => void;
+}) {
   const { messages } = useLocale();
   const { theme } = useTheme();
   const title = `${artist.name} | DinaricChords`;
@@ -36,10 +44,10 @@ export function ArtistProfilePage({ artist }: { artist: PublicArtist }) {
       <Head>
         <title>{title}</title>
         <meta name="description" content={description} />
-        <link rel="canonical" href={url} />
+        {live ? <meta name="robots" content="noindex,follow" /> : <link rel="canonical" href={url} />}
         <meta property="og:title" content={title} />
         <meta property="og:description" content={description} />
-        <meta property="og:url" content={url} />
+        {!live && <meta property="og:url" content={url} />}
       </Head>
       <View className="gap-4 sm:gap-5">
         <Link href={artistsPath} asChild>
@@ -53,15 +61,18 @@ export function ArtistProfilePage({ artist }: { artist: PublicArtist }) {
           <Text nativeID="artist-songs" role="heading" aria-level={2} className="text-section-title font-bold text-ink">
             {messages.songs}
           </Text>
-          {artist.songs.length ? (
+          {songs.length ? (
             <View role="list" className="gap-2">
-              {artist.songs.map((song) => (
-                <SongListItem key={song.songSlug} path={songPath(song)} title={song.title} originalKey={song.originalKey} />
-              ))}
+              {songs.map((song) => {
+                const path = song.originalKey ? songPath(song) : undefined;
+                return <SongListItem key={song.songSlug} path={path} title={song.title} originalKey={song.originalKey ?? undefined}
+                  detail={path ? undefined : messages.chordsUnpublished} />;
+              })}
             </View>
           ) : (
             <Text className="text-body text-muted">{messages.noSongs}</Text>
           )}
+          {onPageChange && <ArtistPagination page={page} nextPage={nextPage} onChange={onPageChange} />}
         </View>
       </View>
     </PublicPage>

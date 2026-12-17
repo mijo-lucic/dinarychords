@@ -6,9 +6,13 @@ namespace DinaricChords.Api.Features.Arrangements;
 
 internal static class ArrangementEndpoints
 {
-    public static void MapSongArrangementsEndpoint(this RouteGroupBuilder songs) =>
+    public static void MapSongArrangementsEndpoint(this RouteGroupBuilder songs)
+    {
         songs.MapGet("/{id:guid}/arrangements", ListSongArrangementsAsync)
             .WithTags("Arrangements").WithName("ListSongArrangements").ProducesProblem(404);
+        songs.MapGet("/by-slug/{artistSlug}/{songSlug}/chords", GetSongChordsAsync)
+            .WithTags("Arrangements").WithName("GetSongChords").ProducesProblem(404);
+    }
 
     public static void MapArrangementEndpoints(this RouteGroupBuilder arrangements) =>
         arrangements.MapGet("/{id:guid}", GetArrangementAsync)
@@ -30,4 +34,13 @@ internal static class ArrangementEndpoints
         await arrangements.FindAsync(id, cancellationToken) is { } arrangement
             ? TypedResults.Ok(arrangement)
             : TypedResults.NotFound();
+
+    private static async Task<Results<Ok<PublicSongChords>, NotFound>> GetSongChordsAsync(
+        string artistSlug, string songSlug, HttpContext context, IArrangementQueries arrangements, CancellationToken cancellationToken)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        return await arrangements.FindSongChordsAsync(artistSlug, songSlug, cancellationToken) is { } chords
+            ? TypedResults.Ok(chords)
+            : TypedResults.NotFound();
+    }
 }

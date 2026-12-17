@@ -76,6 +76,7 @@ services:
     environment:
       <<: *api-environment
       ASPNETCORE_URLS: http://127.0.0.1:8080
+      Catalog__WebOrigin: https://localhost:8443
       Proxy__KnownAddress: 127.0.0.1
       ConnectionStrings__DinaricChordsDb: Host=postgres;Database=dinaricchords;Username=dinaricchords_runtime;Password=${LOCAL_DB_RUNTIME_PASSWORD};GSS Encryption Mode=Disable
 

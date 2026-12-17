@@ -6,29 +6,26 @@ namespace DinaricChords.Infrastructure.Persistence;
 
 internal sealed class CatalogQueries(DinaricChordsDbContext db) : ICatalogQueries
 {
-    private IQueryable<SongSummary> PublicSongs(Guid? id = null, Guid? artistId = null, IQueryable<Artist>? artists = null) =>
-        from song in db.Songs.AsNoTracking()
+    private IQueryable<Song> PublishedSongs() => db.Songs.AsNoTracking().Where(song => song.IsPublished);
+
+    private IQueryable<SongSummary> PublicSongs(Guid? id = null, IQueryable<Artist>? artists = null) =>
+        from song in PublishedSongs()
         join artist in artists ?? db.Artists.AsNoTracking() on song.ArtistId equals artist.Id
-        where song.IsPublished && (id == null || song.Id == id) && (artistId == null || song.ArtistId == artistId)
+        where id == null || song.Id == id
         orderby artist.Slug, song.Slug
         select new SongSummary(song.Id, artist.Slug, song.Slug, song.Title, artist.Name);
 
-    private IQueryable<ArtistSummary> PublicArtists(Guid? id = null) =>
-        from artist in db.Artists.AsNoTracking()
-        where (id == null || artist.Id == id) && db.Songs.Any(song => song.ArtistId == artist.Id && song.IsPublished)
+    private IQueryable<ArtistSummary> PublicArtists(IQueryable<Artist> artists) =>
+        from artist in artists
+        let songCount = db.Songs.Count(song => song.ArtistId == artist.Id && song.IsPublished)
+        where songCount > 0
         orderby artist.Slug
-        select new ArtistSummary(artist.Id, artist.Slug, artist.Name);
+        select new ArtistSummary(artist.Id, artist.Slug, artist.Name, songCount);
 
     public Task<SongPage> ListAsync(
         int page, int pageSize, string? artist, ArtistInitial? initial, CancellationToken cancellationToken)
     {
-        var artists = db.Artists.AsNoTracking();
-        if (!string.IsNullOrEmpty(artist))
-        {
-            artists = artists.Where(row => DinaricChordsDbContext.NormalizeSearchText(artist) != ""
-                && DinaricChordsDbContext.NormalizeSearchText(row.Name)
-                    .Contains(DinaricChordsDbContext.NormalizeSearchText(artist)));
-        }
+        var artists = ArtistsMatchingName(artist);
 
         if (initial is not null)
         {
@@ -48,23 +45,46 @@ internal sealed class CatalogQueries(DinaricChordsDbContext db) : ICatalogQuerie
     public Task<bool> IsPublicAsync(Guid id, CancellationToken cancellationToken) =>
         db.Songs.AnyAsync(song => song.Id == id && song.IsPublished, cancellationToken);
 
-    public async Task<ArtistPage> ListArtistsAsync(int page, int pageSize, CancellationToken cancellationToken)
+    private IQueryable<Artist> ArtistsMatchingName(string? name)
     {
-        var (items, nextPage) = await ReadPageAsync(PublicArtists(), page, pageSize, cancellationToken);
+        var artists = db.Artists.AsNoTracking();
+        return string.IsNullOrEmpty(name) ? artists : artists.Where(row =>
+            DinaricChordsDbContext.NormalizeSearchText(name) != ""
+            && DinaricChordsDbContext.NormalizeSearchText(row.Name).Contains(DinaricChordsDbContext.NormalizeSearchText(name)));
+    }
+
+    public async Task<ArtistPage> ListArtistsAsync(int page, int pageSize, string? name, CancellationToken cancellationToken)
+    {
+        var (items, nextPage) = await ReadPageAsync(PublicArtists(ArtistsMatchingName(name)), page, pageSize, cancellationToken);
         return new ArtistPage(items, nextPage);
     }
 
     public Task<ArtistSummary?> FindArtistAsync(Guid id, CancellationToken cancellationToken) =>
-        PublicArtists(id).SingleOrDefaultAsync(cancellationToken);
+        PublicArtists(db.Artists.AsNoTracking().Where(artist => artist.Id == id)).SingleOrDefaultAsync(cancellationToken);
 
-    public async Task<SongPage?> ListArtistSongsAsync(Guid artistId, int page, int pageSize, CancellationToken cancellationToken)
+    public Task<ArtistSummary?> FindArtistBySlugAsync(string slug, CancellationToken cancellationToken) =>
+        PublicArtists(db.Artists.AsNoTracking().Where(artist => artist.Slug == slug)).SingleOrDefaultAsync(cancellationToken);
+
+    public async Task<ArtistSongPage?> ListArtistSongsAsync(Guid artistId, int page, int pageSize, CancellationToken cancellationToken)
     {
-        if (!await PublicArtists(artistId).AnyAsync(cancellationToken))
+        var publishedSongs = PublishedSongs().Where(song => song.ArtistId == artistId);
+        if (!await publishedSongs.AnyAsync(cancellationToken))
         {
             return null;
         }
 
-        return await ReadSongPageAsync(PublicSongs(artistId: artistId), page, pageSize, cancellationToken);
+        var revisions = ArrangementQueries.PublishedRevisions(db);
+        var songs = from song in publishedSongs
+                    join artist in db.Artists.AsNoTracking() on song.ArtistId equals artist.Id
+                    orderby song.Slug
+                    select new ArtistSongSummary(song.Id, artist.Slug, song.Slug, song.Title, artist.Name,
+                        (from arrangement in db.Arrangements.AsNoTracking()
+                         join revision in revisions on arrangement.Id equals revision.ArrangementId
+                         where arrangement.SongId == song.Id
+                         orderby arrangement.DisplayOrder, arrangement.Id
+                         select revision.OriginalKey).FirstOrDefault());
+        var (items, nextPage) = await ReadPageAsync(songs, page, pageSize, cancellationToken);
+        return new ArtistSongPage(items, nextPage);
     }
 
     private static async Task<SongPage> ReadSongPageAsync(

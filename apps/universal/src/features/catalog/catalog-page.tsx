@@ -8,7 +8,7 @@ import { PublicPage } from '../../components/public-page';
 import { useLocale } from '../../localization/locale-provider';
 import { useAccountCopy } from '../account/account-copy';
 import { accountLinkClass } from '../account/account-ui';
-import { catalogPath, findPublicSong, listPublicSongs, publicUrl, songPath } from './catalog';
+import { catalogPath, findSnapshotSong, listSnapshotSongs, publicUrl, songPath } from './catalog';
 import {
   CatalogFilterControls, catalogHref, matchesCatalogFilters, parseArtistFilter, parseArtistInitial, type CatalogFilters,
 } from './catalog-filters';
@@ -36,13 +36,13 @@ function CatalogList({ page, filters }: { page: number; filters: CatalogFilters 
     return () => controller.abort();
   }, [artist, initial, page]);
 
-  const snapshotSongs = listPublicSongs();
+  const snapshotSongs = listSnapshotSongs();
   const songs = live ? live.items.map((song) => {
-    const snapshot = findPublicSong(song.artistSlug, song.songSlug);
-    return { ...song, path: snapshot ? songPath(snapshot) : liveSongPath(song.id), key: snapshot?.originalKey };
+    const snapshot = findSnapshotSong(song.artistSlug, song.songSlug);
+    return { ...song, path: snapshot?.originalKey ? songPath(song) : liveSongPath(song.id), key: snapshot?.originalKey };
   }) : (page === 1 ? snapshotSongs : [])
     .filter((song) => matchesCatalogFilters(song.artist, filters))
-    .map((song) => ({ ...song, path: songPath(song), key: song.originalKey }));
+    .map((song) => ({ ...song, path: song.originalKey || !song.id ? songPath(song) : liveSongPath(song.id), key: song.originalKey }));
   const noSongs = artist || initial ? messages.catalogNoMatches : messages.noSongs;
   const emptyMessage = live || (failed && page === 1 && snapshotSongs.length > 0)
     ? noSongs : failed ? copy.catalogUnavailable : copy.loading;

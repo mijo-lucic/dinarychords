@@ -154,6 +154,54 @@
         }
       }
     },
+    "/api/v1/songs/by-slug/{artistSlug}/{songSlug}/chords": {
+      "get": {
+        "tags": [
+          "Arrangements"
+        ],
+        "operationId": "GetSongChords",
+        "parameters": [
+          {
+            "name": "artistSlug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "songSlug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSongChords"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/artists": {
       "get": {
         "tags": [
@@ -178,6 +226,13 @@
               "format": "int32",
               "default": 25
             }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -197,6 +252,46 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/artists/by-slug/{slug}": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "operationId": "GetArtistBySlug",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtistSummary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -286,7 +381,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SongPage"
+                  "$ref": "#/components/schemas/ArtistSongPage"
                 }
               }
             }
@@ -959,11 +1054,65 @@
           }
         }
       },
+      "ArtistSongPage": {
+        "required": [
+          "items",
+          "nextPage"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtistSongSummary"
+            }
+          },
+          "nextPage": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          }
+        }
+      },
+      "ArtistSongSummary": {
+        "required": [
+          "id",
+          "artistSlug",
+          "songSlug",
+          "title",
+          "artist",
+          "originalKey"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "artistSlug": {
+            "type": "string"
+          },
+          "songSlug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string"
+          },
+          "originalKey": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
       "ArtistSummary": {
         "required": [
           "id",
           "slug",
-          "name"
+          "name",
+          "songCount"
         ],
         "type": "object",
         "properties": {
@@ -976,6 +1125,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "songCount": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -1161,6 +1314,37 @@
           "revisionId": {
             "type": "string",
             "format": "uuid"
+          },
+          "originalKey": {
+            "type": "string"
+          },
+          "chordPro": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicSongChords": {
+        "required": [
+          "artistSlug",
+          "songSlug",
+          "title",
+          "artist",
+          "originalKey",
+          "chordPro"
+        ],
+        "type": "object",
+        "properties": {
+          "artistSlug": {
+            "type": "string"
+          },
+          "songSlug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string"
           },
           "originalKey": {
             "type": "string"

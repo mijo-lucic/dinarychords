@@ -66,6 +66,13 @@ jobs:
 
           INSERT INTO catalog.songs (id, artist_id, title, slug, is_published)
           SELECT gen_random_uuid(), id, 'Tihi pokret', 'tihi-pokret-ci', true FROM catalog.artists WHERE slug = 'tihi-peron';
+
+          INSERT INTO catalog.artists (id, name, slug)
+          VALUES (gen_random_uuid(), 'Obala od papira', 'obala-od-papira-ci');
+          INSERT INTO catalog.songs (id, artist_id, title, slug, is_published)
+          SELECT gen_random_uuid(), id, 'Papirni brod', 'papirni-brod-ci', true FROM catalog.artists WHERE slug = 'obala-od-papira-ci';
+          INSERT INTO catalog.songs (id, artist_id, title, slug, is_published)
+          SELECT gen_random_uuid(), id, 'Skriveni brod', 'skriveni-brod-ci', false FROM catalog.artists WHERE slug = 'obala-od-papira-ci';
           SQL
 
           dotnet "$api_project/bin/Release/net10.0/DinaricChords.Api.dll" --environment Development --urls "$CATALOG_API_URL" &
@@ -79,10 +86,26 @@ jobs:
           pnpm build:web --output-dir "$export_dir"
 
           song_path=akordi/tihi-peron/kad-se-upale-fenjeri
-          grep -Fq 'Jutarnji fijaker' "$export_dir/$song_path.html"
-          grep -Fq "https://dinaricchords.com/$song_path" "$export_dir/sitemap.xml"
+          test -f "$export_dir/akordi/[artistSlug]/[songSlug].html"
+          test ! -e "$export_dir/$song_path.html"
+          if grep -RFq 'Jutarnji fijaker' "$export_dir"; then
+            echo 'Public chord content was bundled into the deployed static export.' >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error "$CATALOG_API_URL/api/v1/songs/by-slug/tihi-peron/kad-se-upale-fenjeri/chords" | grep -Fq 'Jutarnji fijaker'
+          grep -Fq 'https://dinaricchords.com/sitemap-akordi.xml' "$export_dir/sitemap.xml"
+          curl --fail --silent --show-error "$CATALOG_API_URL/sitemap-akordi.xml" > "$RUNNER_TEMP/sitemap-akordi.xml"
+          grep -Fq "https://dinaricchords.com/$song_path" "$RUNNER_TEMP/sitemap-akordi.xml"
           test ! -e "$export_dir/akordi/tihi-peron/tihi-pokret-ci.html"
-          if grep -Fq 'tihi-pokret-ci' "$export_dir/sitemap.xml"; then
+          grep -Fq 'Tihi pokret' "$export_dir/izvodjaci/tihi-peron.html"
+          grep -Fq 'Papirni brod' "$export_dir/izvodjaci/obala-od-papira-ci.html"
+          grep -Fq 'href="/izvodjaci/obala-od-papira-ci"' "$export_dir/izvodjaci.html"
+          grep -Fq 'https://dinaricchords.com/izvodjaci/obala-od-papira-ci' "$export_dir/sitemap-katalog.xml"
+          if grep -Fq 'Skriveni brod' "$export_dir/izvodjaci/obala-od-papira-ci.html"; then
+            echo 'An unpublished song appeared on an artist profile.' >&2
+            exit 1
+          fi
+          if grep -Fq 'tihi-pokret-ci' "$RUNNER_TEMP/sitemap-akordi.xml"; then
             echo 'A song without a public arrangement appeared in the sitemap.' >&2
             exit 1
           fi

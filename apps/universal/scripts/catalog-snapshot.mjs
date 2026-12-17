@@ -30,11 +30,18 @@ async function readSong(origin, song) {
     throw new Error('Catalog API returned an invalid song.');
   }
 
+  const metadata = {
+    id: song.id,
+    artistSlug: song.artistSlug,
+    songSlug: song.songSlug,
+    title: song.title,
+    artist: song.artist,
+  };
   const arrangements = await readJson(origin, getListSongArrangementsUrl(song.id));
   if (!Array.isArray(arrangements)) {
     throw new Error('Catalog API returned an invalid arrangement list for ' + song.id);
   }
-  if (arrangements.length === 0) return undefined;
+  if (arrangements.length === 0) return metadata;
 
   const arrangement = arrangements[0];
   if (!arrangement || arrangement.songId !== song.id
@@ -43,12 +50,8 @@ async function readSong(origin, song) {
   }
 
   return {
-    artistSlug: song.artistSlug,
-    songSlug: song.songSlug,
-    title: song.title,
-    artist: song.artist,
+    ...metadata,
     originalKey: arrangement.originalKey,
-    chordPro: arrangement.chordPro,
   };
 }
 
@@ -70,7 +73,6 @@ export async function fetchCatalogSnapshot(apiUrl) {
     for (let index = 0; index < result.items.length; index += arrangementBatchSize) {
       const batch = result.items.slice(index, index + arrangementBatchSize);
       for (const song of await Promise.all(batch.map((item) => readSong(url, item)))) {
-        if (!song) continue;
         const path = songPath(song);
         if (paths.has(path)) throw new Error('Catalog API returned a duplicate song path: ' + path);
         paths.add(path);

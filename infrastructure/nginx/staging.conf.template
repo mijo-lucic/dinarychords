@@ -16,7 +16,33 @@ server {
     ssl_certificate /etc/letsencrypt/live/${STAGING_CERT_NAME}/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/${STAGING_CERT_NAME}/privkey.pem;
     root /usr/share/nginx/html;
-    location ~ ^/api/v1/(search|songs)(/|$) {
+    location ~ ^/(akordi/|sitemap-akordi\.xml$) {
+        proxy_pass http://api:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache off;
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control "no-store" always;
+        proxy_intercept_errors on;
+        error_page 404 /_missing-chord;
+    }
+
+    location = /_chord-page {
+        internal;
+        default_type text/html;
+        add_header Cache-Control "no-store" always;
+        try_files "/akordi/[artistSlug]/[songSlug].html" =503;
+    }
+
+    location = /_missing-chord {
+        internal;
+        default_type text/html;
+        add_header Cache-Control "no-store" always;
+        try_files /+not-found.html =404;
+    }
+
+    location ~ ^/api/v1/(search|songs|artists)(/|$) {
         proxy_pass http://api:8080;
         proxy_set_header Host ${STAGING_API_HOST};
         proxy_set_header X-Forwarded-For $remote_addr;

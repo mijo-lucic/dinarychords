@@ -67,9 +67,11 @@ Opcionalni `appsettings.Development.json` može sadržavati lokalne postavke baz
 | `GET /api/v1/songs?page=1&pageSize=25` | Stranica objavljenih pjesama s poljima `items` i `nextPage` |
 | `GET /api/v1/songs/{id}` | Metapodaci objavljene pjesme |
 | `GET /api/v1/songs/{id}/arrangements` | Aranžmani pjesme s objavljenom i odobrenom ChordPro revizijom |
-| `GET /api/v1/artists?page=1&pageSize=25` | Stranica izvođača koji imaju objavljene pjesme |
+| `GET /api/v1/songs/by-slug/{artistSlug}/{songSlug}/chords` | Prvi trenutno javni aranžman za stranicu akorda |
+| `GET /api/v1/artists?page=1&pageSize=25&name=tekst` | Stranica izvođača s brojem objavljenih pjesama i opcionalnim filterom po imenu |
 | `GET /api/v1/artists/{id}` | Metapodaci javnog izvođača |
-| `GET /api/v1/artists/{id}/songs?page=1&pageSize=25` | Stranica objavljenih pjesama izvođača |
+| `GET /api/v1/artists/by-slug/{slug}` | Metapodaci javnog izvođača prema oznaci iz URL-a |
+| `GET /api/v1/artists/{id}/songs?page=1&pageSize=25` | Stranica objavljenih pjesama izvođača, s izvornim tonalitetom kada postoji javni aranžman |
 | `GET /api/v1/search?q=tekst&page=1&pageSize=25` | Pretraga javnih izvođača i pjesama, uključujući pjesme bez javnog aranžmana |
 | `GET /api/v1/users/me` | Profil prijavljenog korisnika |
 | `PUT /api/v1/users/me/preferences` | Postavke imena za prikaz, teme i notacije prijavljenog korisnika |
@@ -86,7 +88,9 @@ $env:CATALOG_API_URL = 'http://127.0.0.1:5080'
 pnpm build:web
 ```
 
-Build koristi isti skup podataka za katalog, direktne URL-ove i sitemap. Za svaku pjesmu koristi prvi javni aranžman po redoslijedu prikaza. Pjesme bez javnog aranžmana preskače. Ako konfigurirani API vrati grešku, build se prekida. Bez varijable `CATALOG_API_URL` build koristi demo pjesme. Objavljivanje izmjena zahtijeva novi statički build i objavu tog exporta.
+Build uključuje metapodatke objavljenih pjesama u profile izvođača i generiše zajednički HTML za stranice akorda. U lokalnom Docker okruženju i na stagingu NGINX provjerava javnu dostupnost `/akordi/{izvođač}/{pjesma}` putem backenda. Preglednik pri otvaranju stranice dohvaća prvi trenutno javni aranžman. Objave, izmjene i povlačenja akorda dostupni su na istoj adresi bez novog web izvoza. Ako konfigurirani API vrati grešku tokom izvoza, build se prekida. Bez `CATALOG_API_URL` build generiše statičke demo stranice.
+
+Katalog `/izvodjaci` i profili u pregledniku osvježavaju podatke preko API-ja na istoj adresi. Novi izvođači mogu se otvoriti iz kataloga odmah nakon objave. Direktni statički URL `/izvodjaci/{slug}` i sitemap ažuriraju se nakon novog web izvoza i objave.
 
 ## Provjere i build
 
@@ -100,7 +104,7 @@ pnpm build:web
 pnpm --filter @dinaric-chords/universal exec expo serve
 ```
 
-Build piše HTML stranice i `sitemap.xml` u `apps/universal/dist`. Sitemap i kanonske adrese koriste planiranu domenu `https://dinaricchords.com`. Na statičkom hostingu mapiraj URL-ove bez ekstenzije na generisane `.html` datoteke i vrati HTTP 404 za nepoznate adrese.
+Build piše HTML stranice i `sitemap.xml` u `apps/universal/dist`. U izvozu s API-jem `sitemap.xml` povezuje statički `sitemap-katalog.xml` i aktuelni `sitemap-akordi.xml` koji servira backend. Za direktni prikaz akorda i dinamički sitemap koristi priloženu NGINX konfiguraciju. Na statičkom hostingu demo izvoza mapiraj URL-ove bez ekstenzije na generisane `.html` datoteke.
 
 Backend integracijski testovi zahtijevaju pokrenut Docker. Testcontainers pokreće zasebnu PostgreSQL instancu za provjeru migracija, demo podataka, javnih API ugovora i health endpointa.
 
@@ -110,4 +114,4 @@ Za konfiguraciju privremene objave, pretrage i prijave pogledaj [staging runbook
 
 ## Provjera statičkog objavljivanja
 
-U lokalnoj provjeri dodatna pjesma postala je dostupna u katalogu, kao direktni HTML i u sitemapu nakon ponovnog builda i pokretanja novog exporta. Prethodni export i dalje je vraćao 404. Ponovni build trajao je oko pet sekundi uz postojeći lokalni cache. Produkcijsko vrijeme objave uključuje i deployment te eventualnu invalidaciju CDN cachea.
+Javna stranica akorda i `sitemap-akordi.xml` čitaju trenutno stanje baze. Statički profili novih izvođača i njihov dio sitemapa i dalje se dodaju pri web izvozu.

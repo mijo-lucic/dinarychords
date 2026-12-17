@@ -18,6 +18,8 @@ Provide a protected Compose env file with image references, `STAGING_WEB_HOST`, 
 
 Install the SAN certificate for both hostnames in the configured Certbot directory. Use Cloudflare Full (strict) for the origin. The real IP include contains only `set_real_ip_from` directives for the configured Cloudflare ranges. NGINX replaces forwarded headers and Kestrel trusts the configured NGINX address. The published ports and origin firewall should expose HTTPS to the configured Cloudflare proxies. Set the Cloudflare API hostname cache rule to bypass shared caches, including browser and bearer sessions.
 
+On the web hostname, preserve `Cache-Control: no-store` for `/akordi/*`, `/api/v1/songs/*` and `/sitemap-akordi.xml`. After first deploying live chord pages, purge any previous CDN entries for `/akordi/*` and `sitemap.xml`. Verify a direct chord URL and the chord sitemap after publishing and withdrawing a cleared test revision without redeploying. The chord viewer and its per-song metadata render in the browser.
+
 Run these commands with the staging project, env file, and target-specific Compose options. Preserve a database backup before the schema upgrade.
 
 ```sh

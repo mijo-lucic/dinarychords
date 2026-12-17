@@ -48,6 +48,7 @@ services:
   api:
     <<: *api
     environment:
+      Catalog__WebOrigin: https://${STAGING_WEB_HOST:?Set STAGING_WEB_HOST}
       ConnectionStrings__DinaricChordsDb: Host=postgres;Database=dinaricchords;Username=dinaricchords_runtime;Password=${STAGING_DB_RUNTIME_PASSWORD};GSS Encryption Mode=Disable
       Proxy__KnownAddress: ${STAGING_PROXY_IP:-172.30.84.10}
     restart: unless-stopped

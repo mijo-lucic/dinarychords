@@ -44,10 +44,21 @@ try {
     process.exitCode = expo.status ?? 1;
   } else if (!values.help) {
     const profiles = new Set(songs.map(({ artistSlug }) => artistPath(artistSlug)));
-    const paths = ['/', catalogPath, artistsPath, ...profiles, ...songs.map(songPath)];
+    const chordPages = apiUrl ? [] : songs.map(songPath);
+    const paths = ['/', catalogPath, artistsPath, ...profiles, ...chordPages];
     const locations = paths.map((path) => `  <url><loc>${publicUrl(path)}</loc></url>`).join('\n');
-    const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${locations}\n</urlset>\n`;
-    await writeFile(join(values['output-dir'] ?? 'dist', 'sitemap.xml'), sitemap);
+    const header = '<?xml version="1.0" encoding="UTF-8"?>';
+    const namespace = 'http://www.sitemaps.org/schemas/sitemap/0.9';
+    const sitemap = `${header}\n<urlset xmlns="${namespace}">\n${locations}\n</urlset>\n`;
+    const output = values['output-dir'] ?? 'dist';
+    if (apiUrl) {
+      await writeFile(join(output, 'sitemap-katalog.xml'), sitemap);
+      const files = ['/sitemap-katalog.xml', '/sitemap-akordi.xml']
+        .map((path) => `  <sitemap><loc>${publicUrl(path)}</loc></sitemap>`).join('\n');
+      await writeFile(join(output, 'sitemap.xml'), `${header}\n<sitemapindex xmlns="${namespace}">\n${files}\n</sitemapindex>\n`);
+    } else {
+      await writeFile(join(output, 'sitemap.xml'), sitemap);
+    }
   }
 } finally {
   if (snapshotDirectory) {

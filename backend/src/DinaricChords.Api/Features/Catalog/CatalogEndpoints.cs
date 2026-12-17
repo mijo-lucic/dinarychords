@@ -14,6 +14,7 @@ internal static class CatalogEndpoints
     public static void MapArtistEndpoints(this RouteGroupBuilder artists)
     {
         artists.MapGet("/", ListArtistsAsync).WithName("ListArtists");
+        artists.MapGet("/by-slug/{slug}", GetArtistBySlugAsync).WithName("GetArtistBySlug").ProducesProblem(404);
         artists.MapGet("/{id:guid}", GetArtistAsync).WithName("GetArtist").ProducesProblem(404);
         artists.MapGet("/{id:guid}/songs", ListArtistSongsAsync).WithName("ListArtistSongs").ProducesProblem(404);
     }
@@ -49,17 +50,26 @@ internal static class CatalogEndpoints
     }
 
     private static async Task<Results<Ok<ArtistPage>, ValidationProblem>> ListArtistsAsync(
-        ICatalogQueries catalog, CancellationToken cancellationToken, int page = 1, int pageSize = 25)
+        ICatalogQueries catalog, CancellationToken cancellationToken, int page = 1, int pageSize = 25, string? name = null)
     {
         if (Paging.Validate(page, pageSize) is { } problem)
         {
             return problem;
         }
 
-        return TypedResults.Ok(await catalog.ListArtistsAsync(page, pageSize, cancellationToken));
+        var artistName = name?.Trim();
+        if (artistName is { Length: > 200 } || artistName?.Contains('\0') == true)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["name"] = ["Enter a valid artist name of at most 200 characters."],
+            });
+        }
+
+        return TypedResults.Ok(await catalog.ListArtistsAsync(page, pageSize, artistName, cancellationToken));
     }
 
-    private static async Task<Results<Ok<SongPage>, NotFound, ValidationProblem>> ListArtistSongsAsync(
+    private static async Task<Results<Ok<ArtistSongPage>, NotFound, ValidationProblem>> ListArtistSongsAsync(
         Guid id, ICatalogQueries catalog, CancellationToken cancellationToken, int page = 1, int pageSize = 25)
     {
         if (Paging.Validate(page, pageSize) is { } problem)
@@ -81,6 +91,12 @@ internal static class CatalogEndpoints
     private static async Task<Results<Ok<ArtistSummary>, NotFound>> GetArtistAsync(
         Guid id, ICatalogQueries catalog, CancellationToken cancellationToken) =>
         await catalog.FindArtistAsync(id, cancellationToken) is { } artist
+            ? TypedResults.Ok(artist)
+            : TypedResults.NotFound();
+
+    private static async Task<Results<Ok<ArtistSummary>, NotFound>> GetArtistBySlugAsync(
+        string slug, ICatalogQueries catalog, CancellationToken cancellationToken) =>
+        await catalog.FindArtistBySlugAsync(slug, cancellationToken) is { } artist
             ? TypedResults.Ok(artist)
             : TypedResults.NotFound();
 }
