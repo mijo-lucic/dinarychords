@@ -41,5 +41,8 @@ internal sealed class SmtpSettings
     public string? From { get; init; }
     public string? User { get; init; }
     public string? Password { get; init; }
-    public bool IsConfigured => !string.IsNullOrWhiteSpace(Host) && !string.IsNullOrWhiteSpace(From);
+    public string? PickupDirectory { get; init; }
+    public bool UsesPickupDirectory => !string.IsNullOrWhiteSpace(PickupDirectory);
+    public bool IsConfigured => (UsesPickupDirectory || !string.IsNullOrWhiteSpace(Host))
+        && !string.IsNullOrWhiteSpace(From);
 }

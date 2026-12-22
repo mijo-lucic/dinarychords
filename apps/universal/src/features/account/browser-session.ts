@@ -6,7 +6,6 @@ import {
   type PreferencesUpdate, type SubmissionPage, type SubmissionReceipt, type SubmissionReview, type SubmissionStatus,
   type SongDraftDetails, type SongDraftPage, type SongDraftSubmission, type SongDraftUpdate,
 } from '../../../../../packages/api-client/src/catalog';
-import { publicUrl } from '../catalog/catalog-paths';
 
 export class AccountApiError extends Error {
   constructor(readonly status: number, readonly problem?: HttpValidationProblemDetails) {
@@ -15,10 +14,10 @@ export class AccountApiError extends Error {
 }
 
 export function createBrowserSession(apiOrigin?: string) {
-  const url = (path: string) => apiOrigin ? new URL(path, apiOrigin).href : publicUrl(path);
+  const url = (path: string) => apiOrigin ? new URL(path, apiOrigin).href : path;
 
   async function request(path: string, init?: RequestInit) {
-    const response = await fetch(apiOrigin ? url(path) : path, { credentials: 'include', ...init, cache: 'no-store' });
+    const response = await fetch(url(path), { credentials: 'include', ...init, cache: 'no-store' });
     if (!response.ok) {
       const problem = await response.json().catch(() => undefined) as HttpValidationProblemDetails | undefined;
       throw new AccountApiError(response.status, problem);

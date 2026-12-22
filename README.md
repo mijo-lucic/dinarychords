@@ -13,7 +13,23 @@ pnpm web
 
 Otvori `/pjesme` na lokalnoj adresi koju Expo ispiše. Lokalni Expo koristi tri demo pjesme iz `packages/catalog-data/demo-songs.json`. Za pretragu pokreni lokalni Docker stack, koji na istoj adresi servira Expo i API.
 
-Za slanje pjesme iz lokalnog Expo editora pokreni i `DinaricChords.Api`. Expo prosljeđuje lokalne API zahtjeve na `http://127.0.0.1:61709`, port profila `DinaricChords.Api` u Visual Studiju. Za drugi lokalni port postavi `DINARICCHORDS_DEV_API_ORIGIN` prije pokretanja `pnpm web`. Lokalni Docker stack uključuje i prijavu korisnika.
+Za slanje pjesme iz lokalnog Expo editora pokreni i `DinaricChords.Api`. Expo prosljeđuje lokalne API zahtjeve na `http://127.0.0.1:61709`, port profila `DinaricChords.Api` u Visual Studiju.
+
+### Registracija i prijava iz Expo servera
+
+Podesi i pokreni PostgreSQL prema odjeljku [Katalog i .NET API](#katalog-i-net-api). Odaberi profil `DinaricChords.Api` u Visual Studiju i pokreni ga. Profil primjenjuje migracije, priprema lokalne uloge i klijente za prijavu i uključuje registraciju.
+
+Profil `DinaricChords.Api` sluša na lokalnom HTTP portu 61709 koji koristi Expo. Za direktni pristup API-ju preko HTTPS-a koristi profil `DinaricChords.Api (HTTPS)` uz važeći .NET razvojni certifikat.
+
+Pokreni `pnpm web` i otvori `http://localhost:8081`. Expo prosljeđuje registraciju, prijavu i postavke računa lokalnom API-ju. Nakon registracije otvori najnoviju poruku `.eml` iz `infrastructure/.local/account-mail` i slijedi poveznicu za potvrdu. Za e-mail potvrdu dovoljan je lokalni direktorij.
+
+Isti profil možeš pokrenuti i iz terminala.
+
+```powershell
+dotnet run --project backend/src/DinaricChords.Api --launch-profile DinaricChords.Api
+```
+
+Za drugi web port pokreni Expo s npr. `pnpm web --port 8082`, postavi `Identity__WebOrigin=http://localhost:8082` u profilu API-ja i otvori tu adresu u pregledniku. Za drugi port API-ja postavi `DINARICCHORDS_DEV_API_ORIGIN` prije pokretanja Expo servera. Za web i API na odvojenim domenama postavi `EXPO_PUBLIC_IDENTITY_ORIGIN` na adresu API-ja. Za kanonske URL-ove i sitemap u web izvozu postavi `EXPO_PUBLIC_WEB_ORIGIN`.
 
 ## Lokalni Docker stack
 
@@ -48,7 +64,7 @@ docker compose --env-file infrastructure/.local/compose.env --file infrastructur
 
 ASP.NET Core 10 služi REST API kao jedna aplikacija. Modul Catalog posjeduje izvođače i pjesme, a Arrangements posjeduje aranžmane i ChordPro revizije. Moduli imaju zasebne domenske modele i ugovore za upite. Infrastruktura provodi te ugovore preko EF Corea i PostgreSQL shema `catalog` i `arrangements`.
 
-Za lokalnu bazu i API potrebni su .NET SDK iz `global.json` i Docker Compose. Pokreni iz korijena repozitorija u PowerShellu. Koristi lozinku iz `infrastructure/.env` ako je već podešena. Postojeći Docker volumen zadržava lozinku s kojom je baza inicijalizirana.
+Za lokalni API potrebni su .NET SDK iz `global.json` i PostgreSQL. Ako koristiš PostgreSQL iz Docker Composea, pokreni sljedeće komande iz korijena repozitorija u PowerShellu. Koristi lozinku iz `infrastructure/.env` ako je već podešena. Postojeći Docker volumen zadržava lozinku s kojom je baza inicijalizirana.
 
 ```powershell
 $env:POSTGRES_PASSWORD = Read-Host 'Lokalna PostgreSQL lozinka (slova i brojevi)' -MaskInput

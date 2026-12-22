@@ -1,3 +1,5 @@
+using System.Net;
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading.RateLimiting;
 using DinaricChords.Api.Features.Catalog;
@@ -12,6 +14,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using Npgsql;
 using OpenIddict.Abstractions;
 using OpenIddict.Validation.AspNetCore;
 
@@ -26,6 +29,36 @@ internal static class IdentitySetup
     internal const string NativeClient = "dinaricchords-native";
     internal const string ApiAudience = "dinaricchords-api";
     internal const string BrowserCors = "identity-web";
+
+    internal static void ConfigureLocalExpoIdentity(this WebApplicationBuilder builder, string connectionString)
+    {
+        if (!builder.Environment.IsDevelopment())
+        {
+            throw new InvalidOperationException("Identity:LocalExpo requires the Development environment.");
+        }
+
+        var databaseHost = new NpgsqlConnectionStringBuilder(connectionString).Host;
+        if (!string.Equals(databaseHost, "localhost", StringComparison.OrdinalIgnoreCase)
+            && !(IPAddress.TryParse(databaseHost, out var address) && IPAddress.IsLoopback(address)))
+        {
+            throw new InvalidOperationException("Identity:LocalExpo requires a loopback PostgreSQL host.");
+        }
+
+        var config = builder.Configuration;
+        var localState = Path.GetFullPath("../../../infrastructure/.local", builder.Environment.ContentRootPath);
+        config["Identity:Enabled"] = "true";
+        config["Identity:RegistrationEnabled"] = "true";
+        config["Identity:WebOrigin"] ??= "http://localhost:8081";
+        config["Identity:Issuer"] ??= config["Identity:WebOrigin"];
+        config["Catalog:WebOrigin"] ??= config["Identity:WebOrigin"];
+        config["Identity:KeyDirectory"] ??= Path.Combine(localState, "account-keys");
+        config["Identity:WebClientSecret"] ??= Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        config["Identity:NativeRedirectUri"] ??= "dinaricchords://oauth/callback";
+        config["Identity:NativeLogoutUri"] ??= "dinaricchords://oauth/logout";
+        config["Identity:Smtp:From"] ??= "account@dinaricchords.invalid";
+        config["Identity:Smtp:PickupDirectory"] ??= Path.Combine(localState, "account-mail");
+        config["Logging:EventLog:LogLevel:Default"] ??= "None";
+    }
 
     internal static IdentitySettings AddAccountIdentity(this WebApplicationBuilder builder)
     {
@@ -138,9 +171,22 @@ internal static class IdentitySetup
 
         var issuer = settings.IssuerUri(development);
         var frontend = settings.FrontendUri(development);
+        if (development && issuer.Scheme == Uri.UriSchemeHttp && frontend.IsLoopback)
+        {
+            // ASP.NET Core requires HTTPS on the request when the antiforgery cookie policy is Always.
+            services.Configure<AntiforgeryOptions>(options =>
+            {
+                options.Cookie.Name = "dc-dev-csrf";
+                options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+            });
+        }
         if (string.IsNullOrWhiteSpace(settings.WebClientSecret) || settings.WebClientSecret.Length < 32)
         {
             throw new InvalidOperationException("Set Identity:WebClientSecret to a secret of at least 32 characters.");
+        }
+        if (settings.Smtp.UsesPickupDirectory && !(development && issuer.IsLoopback && frontend.IsLoopback))
+        {
+            throw new InvalidOperationException("Identity:Smtp:PickupDirectory is only available for loopback development.");
         }
         if (settings.RegistrationEnabled && !settings.Smtp.IsConfigured)
         {

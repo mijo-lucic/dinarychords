@@ -6,6 +6,7 @@ import { Pressable } from 'react-native';
 import { useLocale } from '../localization/locale-provider';
 import { defaultTheme, themeColors, type Theme } from './theme';
 import { applyTheme, initializeTheme } from './theme-preference';
+import { focusStyle } from './ui-styles';
 
 const ThemeContext = createContext<{ theme: Theme; toggleTheme: () => void } | null>(null);
 
@@ -43,7 +44,7 @@ export function ThemeToggle() {
       accessibilityRole="button"
       accessibilityLabel={isLight ? messages.darkTheme : messages.lightTheme}
       onPress={toggleTheme}
-      className="h-11 w-11 items-center justify-center rounded-md border border-edge bg-panel active:bg-accent-panel web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:border-accent"
+      className={`h-11 w-11 items-center justify-center rounded-lg bg-surface active:bg-accent-panel web:hover:bg-accent-panel ${focusStyle}`}
     >
       <Icon aria-hidden color={themeColors[theme].accent} size={20} />
     </Pressable>

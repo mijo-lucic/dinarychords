@@ -26,11 +26,11 @@ export function SongPage({ song, live = false }: { song: PublicSong; live?: bool
         {!live && <meta property="og:url" content={url} />}
       </Head>
 
-      <View className="mb-4 gap-1 sm:mb-5">
+      <View className="mb-2 gap-0.5 sm:mb-4">
         <Text role="heading" aria-level={1} className="text-page-title font-bold tracking-tight text-ink">
           {song.title}
         </Text>
-        <Link href={artistHref(song.artistSlug)} className="min-h-11 self-start rounded py-3 text-body font-semibold text-accent web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:underline">
+        <Link href={artistHref(song.artistSlug)} className="min-h-11 self-start rounded py-2.5 text-body font-semibold text-accent web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:underline">
           {song.artist}
         </Link>
       </View>

@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
-import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { useState, type PropsWithChildren } from 'react';
+import { Platform, Text, View } from 'react-native';
 
 import { useLocale } from '../../localization/locale-provider';
 import { useSubmissionCopy } from '../catalog/submission-copy';
@@ -9,13 +9,19 @@ import { administratorRole, musicianRole, useAccount } from './account-provider'
 import { AccountButton, accountLinkClass, AccountPage } from './account-ui';
 import { AccountApiError, browserSession } from './browser-session';
 
+function AccountPageLink({ href, children }: PropsWithChildren<{ href: string }>) {
+  return Platform.OS === 'web'
+    ? <Text {...{ href }} className={accountLinkClass}>{children}</Text>
+    : <Link href={href} className={accountLinkClass}>{children}</Link>;
+}
+
 export function AccountLinks() {
   const { messages } = useLocale();
   const copy = useAccountCopy();
   return (
     <View className="flex-row flex-wrap gap-x-5">
-      <Link href={browserSession.loginUrl} className={accountLinkClass}>{copy.login}</Link>
-      <Link href={browserSession.registerUrl} className={accountLinkClass}>{messages.createAccount}</Link>
+      <AccountPageLink href={browserSession.loginUrl}>{copy.login}</AccountPageLink>
+      <AccountPageLink href={browserSession.registerUrl}>{messages.createAccount}</AccountPageLink>
     </View>
   );
 }
@@ -40,7 +46,7 @@ export function ProfilePage() {
         {profile.displayName && <Text className="text-section-title font-semibold text-ink">{profile.displayName}</Text>}
         <Text className="text-body text-ink">{profile.email}</Text>
         <Text className="text-body text-muted">{profile.roles.map((role) => role === administratorRole ? copy.administrator : role === musicianRole ? copy.musician : role).join(' · ')}</Text>
-        <Link href={browserSession.manageUrl} className={accountLinkClass}>{copy.manage}</Link>
+        <AccountPageLink href={browserSession.manageUrl}>{copy.manage}</AccountPageLink>
         <Link href="/moje-prijave" className={accountLinkClass}>{submissions.mySubmissions}</Link>
         {isAdministrator && <Link href="/pregled-prijava" className={accountLinkClass}>{copy.review}</Link>}
         <Link href="/odjava" className={accountLinkClass}>{copy.logout}</Link>

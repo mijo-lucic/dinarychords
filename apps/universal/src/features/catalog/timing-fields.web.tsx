@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePerformanceCopy } from './performance-copy';
 
 export const button = 'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg border border-edge bg-panel px-3 text-label font-semibold text-ink hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-45';
-export const primary = button + ' !border-accent !bg-accent !text-panel';
+export const primary = button + ' !border-transparent !bg-accent !text-on-accent enabled:hover:!bg-accent-hover';
 export const field = 'h-11 w-full rounded-lg border border-edge bg-canvas px-2 text-field tabular-nums text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
 
 export function NumberField({ label, value, onChange, min = 1, max = 1024, duration = false }: {

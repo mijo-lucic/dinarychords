@@ -199,7 +199,7 @@ export function PerformanceStage({ timeline: initial, sections, songKey, semiton
       if (!event.repeat) toggle();
     } else if (['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) takeControl();
   }}>
-    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-edge bg-panel px-3 py-2">
+    <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-panel px-3 py-2">
       <div className="min-w-0 flex-1">
         <h2 className="truncate text-section-title font-semibold">{songKey} · {title}</h2>
         <p className="truncate text-caption text-muted">{name(part)}{current + 1 < parts.length && ' → ' + name(parts[current + 1])}</p>
@@ -222,9 +222,9 @@ export function PerformanceStage({ timeline: initial, sections, songKey, semiton
       </div>
     </div>
     {pulse > 0 && <div key={pulse} className="pointer-events-none absolute inset-0 flex items-center justify-center">
-      <div className="flex h-24 w-24 items-center justify-center rounded-full bg-accent text-panel" style={{ fontSize: 48 }}>{pulse}</div>
+      <div className="flex h-24 w-24 items-center justify-center rounded-full bg-accent text-on-accent" style={{ fontSize: 48 }}>{pulse}</div>
     </div>}
-    <footer className="flex flex-wrap items-center justify-center gap-1.5 border-t border-edge bg-panel p-2">
+    <footer className="flex flex-wrap items-center justify-center gap-1.5 border-t border-line bg-panel p-2">
       <button type="button" className={button} disabled={!current} aria-label={t('previous')} onClick={() => jump(-1)}>◀</button>
       {timeline ? <>
         <button type="button" className={primary} onClick={toggle}>{running ? t('pause') : finished ? t('start') : t('resume')}</button>

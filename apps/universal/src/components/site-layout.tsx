@@ -11,7 +11,7 @@ import UserRoundPlus from 'lucide-react-native/icons/user-round-plus';
 import Users from 'lucide-react-native/icons/users';
 import X from 'lucide-react-native/icons/x';
 import { useCallback, useEffect, useState, type PropsWithChildren } from 'react';
-import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { useAccountCopy } from '../features/account/account-copy';
 import { useAccount } from '../features/account/account-provider';
@@ -22,33 +22,35 @@ import { useLocale } from '../localization/locale-provider';
 import { MobileSidebar } from './mobile-sidebar';
 import { themeColors } from './theme';
 import { ThemeToggle, useTheme } from './theme-control';
+import { focusStyle } from './ui-styles';
 
 const siteLogo = require('../../assets/logo.png');
-const focusClass = 'web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent';
-const toolbarButton = `h-11 min-w-11 flex-row items-center justify-center gap-2 rounded-lg border border-edge active:bg-accent-panel web:hover:border-accent ${focusClass}`;
-const linkClass = `min-h-11 flex-row items-center gap-3 rounded-lg px-3 py-2.5 active:bg-accent-panel web:hover:bg-accent-panel ${focusClass}`;
+const toolbarButton = `h-11 min-w-11 flex-row items-center justify-center gap-2 rounded-lg active:bg-accent-panel web:hover:bg-accent-panel ${focusStyle}`;
+const linkClass = `min-h-11 flex-row items-center gap-3 rounded-lg px-3 py-2.5 active:bg-accent-panel ${focusStyle}`;
 
-function SidebarLink({ href, label, Icon, active, onSelect }: {
+function SidebarLink({ href, label, Icon, active, onSelect, fullPage }: {
   href: Href;
   label: string;
   Icon: typeof ListMusic;
   active?: boolean;
   onSelect?: () => void;
+  fullPage?: boolean;
 }) {
   const { theme } = useTheme();
-
-  return (
-    <Link href={href} asChild onPress={onSelect}>
-      <Pressable
-        accessibilityRole="link"
-        aria-current={active ? 'page' : undefined}
-        className={`${linkClass} ${active ? 'bg-accent-panel' : ''}`}
-      >
-        <Icon aria-hidden color={themeColors[theme].accent} size={19} />
-        <Text className={`min-w-0 shrink text-label font-semibold ${active ? 'text-accent' : 'text-ink'}`}>{label}</Text>
-      </Pressable>
-    </Link>
+  const openDocument = fullPage && Platform.OS === 'web' && typeof href === 'string';
+  const link = (
+    <Pressable
+      {...(openDocument ? { href } : {})}
+      accessibilityRole="link"
+      aria-current={active ? 'page' : undefined}
+      className={`${linkClass} ${active ? 'bg-accent-panel' : 'web:hover:bg-surface'}`}
+    >
+      <Icon aria-hidden color={active ? themeColors[theme].accent : themeColors[theme].muted} size={18} />
+      <Text className={`min-w-0 shrink text-label font-semibold ${active ? 'text-accent' : 'text-ink'}`}>{label}</Text>
+    </Pressable>
   );
+
+  return openDocument ? link : <Link href={href} asChild onPress={onSelect}>{link}</Link>;
 }
 
 function SidebarLinks({ onSelect }: { onSelect?: () => void }) {
@@ -62,13 +64,13 @@ function SidebarLinks({ onSelect }: { onSelect?: () => void }) {
       <SidebarLink href={catalogPath} label={messages.catalog} Icon={ListMusic} active={pathname === catalogPath} onSelect={onSelect} />
       <SidebarLink href={artistsPath} label={messages.artists} Icon={Users} active={pathname === artistsPath} onSelect={onSelect} />
       <SidebarLink href="/dodaj-pjesmu" label={messages.addSong} Icon={Plus} active={pathname === '/dodaj-pjesmu'} onSelect={onSelect} />
-      <View className="mt-2 gap-1 border-t border-edge pt-3">
+      <View className="mt-3 gap-1 border-t border-line pt-3">
         {account.status === 'signed-in' ? (
           <SidebarLink href="/racun" label={copy.account} Icon={UserRound} active={pathname === '/racun'} onSelect={onSelect} />
         ) : (
           <>
-            <SidebarLink href={browserSession.loginUrl} label={copy.login} Icon={LogIn} onSelect={onSelect} />
-            <SidebarLink href={browserSession.registerUrl} label={messages.createAccount} Icon={UserRoundPlus} onSelect={onSelect} />
+            <SidebarLink href={browserSession.loginUrl} label={copy.login} Icon={LogIn} fullPage />
+            <SidebarLink href={browserSession.registerUrl} label={messages.createAccount} Icon={UserRoundPlus} fullPage />
           </>
         )}
       </View>
@@ -105,7 +107,7 @@ export function SiteLayout({ children }: PropsWithChildren) {
 
   return (
     <View className="flex-1 bg-canvas">
-      <View role="banner" className="flex-row items-center gap-2 border-b border-edge px-3 py-1.5 sm:gap-3 sm:px-6">
+      <View role="banner" className="z-10 flex-row items-center gap-2 border-b border-line bg-panel px-3 py-2 sm:gap-3 sm:px-5">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={mobileOpen ? messages.closeMenu : messages.openMenu}
@@ -132,7 +134,7 @@ export function SiteLayout({ children }: PropsWithChildren) {
             <Pressable
               accessibilityRole="link"
               accessibilityLabel="DinaricChords"
-              className={`min-h-11 min-w-0 shrink flex-row items-center gap-1.5 rounded sm:gap-2.5 ${focusClass}`}
+              className={`min-h-11 min-w-0 shrink flex-row items-center gap-1.5 rounded-lg sm:gap-2.5 ${focusStyle}`}
             >
               <Image
                 source={siteLogo}
@@ -152,7 +154,7 @@ export function SiteLayout({ children }: PropsWithChildren) {
             accessibilityRole="link"
             accessibilityLabel={messages.search}
             aria-current={pathname === searchPath ? 'page' : undefined}
-            className={`${toolbarButton} sm:px-3 ${pathname === searchPath ? 'bg-accent-panel' : 'bg-panel'}`}
+            className={`${toolbarButton} sm:px-4 ${pathname === searchPath ? 'bg-accent-panel' : 'bg-surface'}`}
           >
             <Search aria-hidden color={colors.accent} size={20} />
             <Text className="hidden text-label font-semibold text-accent sm:flex">{messages.search}</Text>
@@ -164,8 +166,8 @@ export function SiteLayout({ children }: PropsWithChildren) {
       </View>
 
       <View className="min-h-0 flex-1 flex-row">
-        <View nativeID="desktop-navigation" className={`hidden w-56 shrink-0 border-r border-edge bg-panel ${desktopExpanded ? 'lg:flex' : ''}`}>
-          <ScrollView className="flex-1" contentContainerClassName="p-3" keyboardShouldPersistTaps="handled">
+        <View nativeID="desktop-navigation" className={`hidden w-56 shrink-0 border-r border-line bg-panel ${desktopExpanded ? 'lg:flex' : ''}`}>
+          <ScrollView className="flex-1" contentContainerClassName="px-3 py-5" keyboardShouldPersistTaps="handled">
             <SidebarLinks />
           </ScrollView>
         </View>
@@ -187,7 +189,7 @@ export function SiteLayout({ children }: PropsWithChildren) {
         <View className="px-3 pb-3">
           <SidebarLinks onSelect={closeMobileSidebar} />
         </View>
-        <View className="mt-auto flex-row flex-wrap items-center gap-2 border-t border-edge p-4">
+        <View className="mt-auto flex-row flex-wrap items-center gap-2 border-t border-line p-4">
           <Preferences />
         </View>
       </MobileSidebar>

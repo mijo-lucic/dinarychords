@@ -1,55 +1,18 @@
-import { Link, useLocalSearchParams, useRouter } from 'expo-router';
+import { Link, useLocalSearchParams } from 'expo-router';
 import Head from 'expo-router/head';
 import { useEffect, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { searchCatalog, type SearchHit, type SearchPage as SearchResponse } from '../../../../../packages/api-client/src/catalog';
 import { PublicPage } from '../../components/public-page';
 import { useLocale } from '../../localization/locale-provider';
 import { artistHref } from '../artists/artist-catalog';
 import { liveSongPath, searchPath, songPath } from './catalog-paths';
+import { CatalogSearchForm, maxQueryLength, searchHref } from './catalog-search-form';
+import { SongListItem } from './song-list-item';
 
-const maxQueryLength = 120;
 const buttonClass = 'min-h-11 items-center justify-center rounded-lg border border-edge bg-panel px-4 active:bg-accent-panel web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:border-accent';
 const linkClass = 'rounded text-accent web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:underline';
-
-function searchHref(query: string, page = 1) {
-  return { pathname: searchPath, params: { q: query, ...(page > 1 && { page: String(page) }) } } as const;
-}
-
-function SearchForm({ query }: { query: string }) {
-  const { messages } = useLocale();
-  const router = useRouter();
-  const [input, setInput] = useState(query);
-
-  function submit() {
-    const term = input.trim();
-    router.navigate(term ? searchHref(term) : searchPath);
-  }
-
-  return (
-    <View className="gap-2">
-      <Text nativeID="catalog-search-label" className="text-label font-semibold text-ink">{messages.searchInput}</Text>
-      <View className="flex-row flex-wrap items-center gap-2">
-        <TextInput
-          aria-labelledby="catalog-search-label"
-          accessibilityLabel={messages.searchInput}
-          autoCapitalize="none"
-          autoCorrect={false}
-          className="min-h-11 min-w-44 flex-1 rounded-lg border border-edge bg-panel px-3 text-field text-ink web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent"
-          maxLength={maxQueryLength}
-          onChangeText={setInput}
-          onSubmitEditing={submit}
-          returnKeyType="search"
-          value={input}
-        />
-        <Pressable accessibilityRole="button" className={buttonClass} onPress={submit}>
-          <Text className="text-label font-semibold text-accent">{messages.searchButton}</Text>
-        </Pressable>
-      </View>
-    </View>
-  );
-}
 
 function SearchResult({ hit }: { hit: SearchHit }) {
   const { messages } = useLocale();
@@ -61,19 +24,8 @@ function SearchResult({ hit }: { hit: SearchHit }) {
   const resultPath = isSong ? chordPath : artistHref(artistSlug);
 
   return (
-    <View role="listitem" className="gap-1 rounded-xl border border-edge bg-panel px-4 py-2.5 sm:px-6">
-      {resultPath ? (
-        <Link href={resultPath} className={`${linkClass} self-start text-body font-semibold`}>{hit.title}</Link>
-      ) : (
-        <Text className="text-body font-semibold text-ink">{hit.title}</Text>
-      )}
-      <Text className="text-caption text-muted">{isSong ? hit.artist : messages.artist}</Text>
-      {isSong && !chordPath && (
-        <Text className="text-caption text-muted">
-          {messages.chordsUnpublished}
-        </Text>
-      )}
-    </View>
+    <SongListItem path={resultPath} title={hit.title} artist={isSong ? hit.artist : messages.artist}
+      detail={isSong && !chordPath ? messages.chordsUnpublished : undefined} />
   );
 }
 
@@ -178,7 +130,7 @@ export default function SearchPage() {
         <Text role="heading" aria-level={1} className="text-page-title font-bold tracking-tight text-ink">
           {messages.search}
         </Text>
-        <SearchForm key={query} query={query} />
+        <CatalogSearchForm key={query} query={query} />
         {query !== '' && (query.length > maxQueryLength || query.includes('\0') ? (
           <Text role="status" className="text-body text-muted">{messages.searchLength(formatInteger(maxQueryLength))}</Text>
         ) : (

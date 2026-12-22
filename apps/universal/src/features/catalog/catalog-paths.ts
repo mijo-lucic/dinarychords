@@ -28,5 +28,7 @@ export function songPath({ artistSlug, songSlug }: SongSlugs) {
 }
 
 export function publicUrl(path: string) {
-  return new URL(path, process.env.EXPO_PUBLIC_WEB_ORIGIN ?? 'https://dinaricchords.com').href;
+  const origin = process.env.EXPO_PUBLIC_WEB_ORIGIN;
+  if (!origin && typeof __DEV__ !== 'undefined' && __DEV__) return path;
+  return new URL(path, origin ?? 'https://dinaricchords.com').href;
 }

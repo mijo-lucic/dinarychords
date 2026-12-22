@@ -1,5 +1,6 @@
 import { scanSheet, type ChordSection } from '@dinaric-chords/chords';
 import { barSeconds, buildTimeline, pulses, readTiming, timeText, type Meter, type Timing } from '@dinaric-chords/chords/performance';
+import Play from 'lucide-react-native/icons/play';
 import { useEffect, useRef, useState } from 'react';
 
 import { usePerformanceCopy } from './performance-copy';
@@ -45,8 +46,8 @@ export function Performance({ source, ...score }: Score & { source: string }) {
   }
 
   return <>
-    <button type="button" className={primary + ' mb-4 w-full'} onClick={() => setOpen(true)}>
-      <span aria-hidden>▶</span> {t('perform')}
+    <button type="button" className={primary + ' w-full'} onClick={() => setOpen(true)}>
+      <Play aria-hidden size={16} color="currentColor" /> {t('perform')}
     </button>
     {open && <dialog ref={dialog} aria-label={t('perform')} onCancel={e => { e.preventDefault(); close(); }}
       className="fixed inset-0 m-0 max-h-none max-w-none overflow-hidden border-0 bg-canvas p-0 text-ink"
@@ -73,7 +74,7 @@ export function Performance({ source, ...score }: Score & { source: string }) {
                     ? timed ? timeText(timed.duration) : '—' : musical ? timeText(musical.duration) : '—'}</span>}
                 </button>)}
               </div>
-              {mode !== 'manual' && <div className="flex flex-col gap-4 rounded-2xl border border-edge bg-panel p-4">
+              {mode !== 'manual' && <div className="flex flex-col gap-4 rounded-2xl border border-line bg-panel p-4">
                 <TimingFields timing={timing} sections={score.sections} music={mode === 'musical'}
                   change={(name, value, index) => {
                     if (index !== undefined) update({ parts: timing.parts.map((p, i) => i !== index ? p
@@ -99,7 +100,7 @@ export function Performance({ source, ...score }: Score & { source: string }) {
               <p className="text-caption text-muted">{t('keys')}</p>
             </div>
           </div>
-          <footer className="border-t border-edge bg-panel px-4 py-3">
+          <footer className="border-t border-line bg-panel px-4 py-3">
             <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
               <span role="status" className="text-label text-muted">
                 {mode === 'manual' ? t('manual') : timeline ? (timeline.mapped ? t(mode) : t('estimated')) + ' · ' + timeText(timeline.duration)

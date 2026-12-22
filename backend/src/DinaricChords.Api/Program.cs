@@ -16,6 +16,7 @@ var seedDemo = args.Contains("--seed-demo", StringComparer.Ordinal);
 var rebuildSearch = args.Contains("--rebuild-search", StringComparer.Ordinal);
 var configureIdentity = args.Contains("--configure-identity", StringComparer.Ordinal);
 var grantAdministrator = args.Contains("--grant-administrator", StringComparer.Ordinal);
+var maintenance = migrate || seedDemo || rebuildSearch || configureIdentity || grantAdministrator;
 var builder = WebApplication.CreateBuilder(args.Where(arg => arg is not ("--migrate" or "--seed-demo"
     or "--rebuild-search" or "--configure-identity" or "--grant-administrator")).ToArray());
 if (seedDemo && !builder.Environment.IsDevelopment())
@@ -31,6 +32,12 @@ if (string.IsNullOrWhiteSpace(connectionString))
     throw new InvalidOperationException(
         "Configure ConnectionStrings:DinaricChordsDb with a PostgreSQL connection string. "
         + "Use .NET User Secrets for local development or ConnectionStrings__DinaricChordsDb for deployment.");
+}
+
+var localExpo = builder.Configuration.GetValue<bool>("Identity:LocalExpo");
+if (localExpo)
+{
+    builder.ConfigureLocalExpoIdentity(connectionString);
 }
 
 builder.Services.AddCatalogStorage(connectionString);
@@ -62,11 +69,12 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi(AccountOpenApi.Describe);
 
 await using var app = builder.Build();
-if (migrate || seedDemo || rebuildSearch || configureIdentity || grantAdministrator)
+var prepareLocalExpo = localExpo && !maintenance;
+if (maintenance || prepareLocalExpo)
 {
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<DinaricChordsDbContext>();
-    if (migrate)
+    if (migrate || prepareLocalExpo)
     {
         await db.Database.MigrateAsync();
     }
@@ -79,7 +87,7 @@ if (migrate || seedDemo || rebuildSearch || configureIdentity || grantAdministra
     {
         await db.Database.ExecuteSqlRawAsync("SELECT search.rebuild_documents()");
     }
-    if (configureIdentity)
+    if (configureIdentity || prepareLocalExpo)
     {
         await IdentityProvisioning.ConfigureAsync(scope.ServiceProvider, identity, app.Environment.IsDevelopment());
     }
@@ -88,7 +96,10 @@ if (migrate || seedDemo || rebuildSearch || configureIdentity || grantAdministra
         await IdentityProvisioning.GrantAdministratorAsync(scope.ServiceProvider, identity);
     }
 
-    return 0;
+    if (maintenance)
+    {
+        return 0;
+    }
 }
 
 if (!string.IsNullOrEmpty(proxy))

@@ -2,6 +2,7 @@ import { parseChordPro, transposeChord } from '@dinaric-chords/chords';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { focusStyle } from '../../components/ui-styles';
 import { useLocale } from '../../localization/locale-provider';
 import type { PublicSong } from './catalog';
 import { ChordSheet } from './chord-sheet';
@@ -21,7 +22,7 @@ function StepButton({ label, symbol, disabled, onPress }: StepButtonProps) {
     <Pressable
       accessibilityLabel={label}
       accessibilityRole="button"
-      className="h-12 w-12 items-center justify-center rounded-lg border border-edge bg-canvas active:bg-accent-panel disabled:opacity-50 web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:border-accent"
+      className={`h-11 w-11 items-center justify-center rounded-lg border border-edge bg-panel active:bg-accent-panel disabled:opacity-50 web:hover:bg-accent-panel ${focusStyle}`}
       disabled={disabled}
       onPress={onPress}
     >
@@ -48,44 +49,42 @@ export function ChordViewer({ title, artist, originalKey, chordPro }: Pick<Publi
   }
 
   return (
-    <View className="gap-5 md:flex-row-reverse md:items-start">
-      <View className="rounded-2xl border border-edge bg-panel p-5 md:w-[284px] md:shrink-0">
-        {song.sections.some(s => s.lines.length) && <Performance key={chordPro} source={chordPro}
-          sections={song.sections} title={song.title} songKey={currentKey} semitones={semitones} />}
-        <Text role="heading" aria-level={2} className="text-section-title font-semibold text-ink">{messages.transpose}</Text>
-
-        <View className="mt-4 flex-row items-center justify-between gap-3">
-          <Text className="text-caption text-muted">{messages.key}</Text>
-          <Text aria-live="polite" accessibilityLabel={messages.keyLabel(currentKey)} className="rounded-md bg-accent-panel px-3 py-1 font-mono text-body font-bold text-accent">
+    <View className="gap-4 md:flex-row-reverse md:items-start">
+      <View className="gap-3 rounded-2xl border border-line bg-surface p-4 md:w-60 md:shrink-0">
+        <View className="flex-row flex-wrap items-center justify-between gap-2">
+          <Text role="heading" aria-level={2} className="min-w-0 shrink text-section-title font-semibold text-ink">{messages.transpose}</Text>
+          <Text aria-live="polite" accessibilityLabel={messages.keyLabel(currentKey)} className="rounded-md bg-accent-panel px-2.5 py-1 font-mono text-body font-bold text-accent">
             {currentKey}
           </Text>
         </View>
-
-        <View className="mt-4 flex-row items-center justify-between gap-2">
-          <StepButton label={messages.lowerSemitone} symbol="−" disabled={semitones === -maxSemitones} onPress={() => shift(-1)} />
-          <View className="min-w-0 flex-1 items-center">
-            <Text className="font-mono text-body font-semibold text-ink">{formatOffset(semitones)}</Text>
-            <Text className="text-caption text-muted">{messages.semitones}</Text>
+        <View className="flex-row flex-wrap items-center gap-x-4 gap-y-2">
+          <View className="min-w-[160px] flex-1 flex-row items-center justify-between gap-1">
+            <StepButton label={messages.lowerSemitone} symbol="−" disabled={semitones === -maxSemitones} onPress={() => shift(-1)} />
+            <View className="min-w-0 flex-1 items-center">
+              <Text className="font-mono text-body font-semibold text-ink">{formatOffset(semitones)}</Text>
+              <Text className="text-center text-caption text-muted">{messages.semitones}</Text>
+            </View>
+            <StepButton label={messages.raiseSemitone} symbol="+" disabled={semitones === maxSemitones} onPress={() => shift(1)} />
           </View>
-          <StepButton label={messages.raiseSemitone} symbol="+" disabled={semitones === maxSemitones} onPress={() => shift(1)} />
+          <Pressable
+            accessibilityRole="button"
+            className={`min-h-11 justify-center rounded-lg px-2 active:bg-accent-panel disabled:opacity-50 md:w-full md:items-center web:hover:bg-accent-panel ${focusStyle}`}
+            disabled={semitones === 0}
+            onPress={() => setSemitones(0)}
+          >
+            <Text className="text-label font-semibold text-accent">{messages.resetKey(song.key)}</Text>
+          </Pressable>
         </View>
-
-        <Pressable
-          accessibilityRole="button"
-          className="mt-4 min-h-11 items-center justify-center rounded-lg border border-edge active:bg-accent-panel disabled:opacity-50 web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:border-accent"
-          disabled={semitones === 0}
-          onPress={() => setSemitones(0)}
-        >
-          <Text className="text-label font-semibold text-ink">{messages.resetKey(song.key)}</Text>
-        </Pressable>
+        {song.sections.some(s => s.lines.length) && <Performance key={chordPro} source={chordPro}
+          sections={song.sections} title={song.title} songKey={currentKey} semitones={semitones} />}
       </View>
 
-      <View className="overflow-hidden rounded-2xl border border-edge bg-panel md:min-w-0 md:flex-1">
-        <View className="border-b border-edge px-5 py-3 sm:px-7">
+      <View className="overflow-hidden rounded-2xl border border-line bg-panel md:min-w-0 md:flex-1">
+        <View className="border-b border-line px-4 py-3 sm:px-7">
           <Text role="heading" aria-level={2} className="text-section-title font-semibold text-ink">{messages.lyricsWithChords}</Text>
         </View>
 
-        <View className="px-5 pb-5 pt-4 sm:px-7">
+        <View className="px-4 pb-5 pt-4 sm:px-7">
           <ChordSheet sections={song.sections} semitones={semitones} />
         </View>
       </View>

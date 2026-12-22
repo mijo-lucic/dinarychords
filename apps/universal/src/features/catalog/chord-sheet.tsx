@@ -11,8 +11,8 @@ export function ChordSheet({ sections, semitones = 0, performing = false }: {
   return (
     <View className="gap-5">
       {sections.map((section, sectionIndex) => (
-        <View key={sectionIndex} className="gap-2">
-          <Text role="heading" aria-level={3} className="mb-1 text-subsection-title font-semibold uppercase tracking-wide text-muted">
+        <View key={sectionIndex} className={`gap-2 ${sectionIndex > 0 ? 'border-t border-line pt-4' : ''}`}>
+          <Text role="heading" aria-level={3} className={`mb-1 self-start rounded-md px-2 py-1 text-subsection-title font-semibold ${section.kind === 'chorus' ? 'bg-accent-panel text-accent' : 'bg-surface text-muted'}`}>
             {section.kind === 'chorus' ? messages.chorus : messages.verse}
           </Text>
           {section.lines.map((line, lineIndex) => (

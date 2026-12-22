@@ -29,7 +29,7 @@ export function SiteFooter({ expanded }: { expanded: boolean }) {
   const layout = expanded ? 'gap-x-8 gap-y-4 py-7 sm:py-9 md:flex-row md:items-center' : 'flex-row flex-wrap items-center gap-x-4 py-1';
 
   return (
-    <View role="contentinfo" className="shrink-0 border-t border-edge bg-panel">
+    <View role="contentinfo" className="shrink-0 border-t border-line bg-panel">
       <View className={`mx-auto w-full px-5 sm:px-9 ${width}`}>
         <View className={`justify-between ${layout}`}>
           {expanded ? (
@@ -72,7 +72,7 @@ export function SiteFooter({ expanded }: { expanded: boolean }) {
         </View>
 
         {expanded && (
-          <View className="border-t border-edge py-3">
+          <View className="border-t border-line py-3">
             <Text className="text-caption text-muted">© DinaricChords</Text>
           </View>
         )}

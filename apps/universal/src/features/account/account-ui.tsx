@@ -3,6 +3,7 @@ import type { PropsWithChildren } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { PublicPage } from '../../components/public-page';
+import { focusStyle, primaryActionStyle } from '../../components/ui-styles';
 
 export const accountLinkClass = 'self-start rounded py-2 text-label font-semibold text-accent web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:underline';
 
@@ -26,8 +27,8 @@ export function AccountButton({ label, onPress, disabled, primary = false, selec
 }) {
   return (
     <Pressable accessibilityRole="button" aria-pressed={selected} accessibilityState={{ expanded }} disabled={disabled} onPress={onPress}
-      className={`min-h-11 self-start justify-center rounded-lg border px-4 py-2 web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent ${primary ? 'border-transparent bg-[#803d16]' : 'border-edge bg-panel'} ${disabled ? 'opacity-45' : 'active:opacity-80'}`}>
-      <Text className={`text-label font-semibold ${primary ? 'text-white' : 'text-accent'}`}>{label}</Text>
+      className={`self-start py-2 ${primary ? primaryActionStyle : `min-h-11 justify-center rounded-lg border border-edge bg-panel px-4 active:bg-accent-panel disabled:opacity-50 ${focusStyle}`}`}>
+      <Text className={`text-label font-semibold ${primary ? 'text-on-accent' : 'text-accent'}`}>{label}</Text>
     </Pressable>
   );
 }

@@ -2,6 +2,7 @@ import { Link, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 
+import { fieldStyle, focusStyle } from '../../components/ui-styles';
 import { useLocale } from '../../localization/locale-provider';
 import { catalogPath } from './catalog-paths';
 
@@ -13,7 +14,6 @@ const latinByCyrillic = new Map(cyrillic.map((letter, index) => [letter, alphabe
 latinByCyrillic.delete('-');
 
 const maxArtistLength = 200;
-const focusClass = 'web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent';
 
 export function parseArtistFilter(value: unknown) {
   return typeof value === 'string' ? value.replaceAll('\0', '').trim().slice(0, maxArtistLength) : '';
@@ -69,32 +69,32 @@ export function CatalogFilterControls({ artist, initial }: CatalogFilters) {
   }
 
   return (
-    <View className="gap-5 rounded-xl border border-edge bg-panel p-4 sm:p-6">
-      <View accessibilityRole="search" className="gap-2">
+    <View className="gap-4 rounded-2xl border border-line bg-panel p-4 sm:p-5">
+      <View accessibilityRole="search" className="max-w-xl gap-2">
         <Text nativeID="catalog-artist-label" className="text-label font-semibold text-ink">{messages.catalogArtistName}</Text>
         <View className="flex-row flex-wrap gap-2">
           <TextInput
             aria-labelledby="catalog-artist-label"
             accessibilityLabel={messages.catalogArtistName}
             autoCorrect={false}
-            className={`min-h-11 min-w-40 flex-1 rounded-lg border border-edge bg-canvas px-3 text-field text-ink ${focusClass}`}
+            className={`${fieldStyle} min-w-0 flex-1`}
             maxLength={maxArtistLength}
             onChangeText={setInput}
             onSubmitEditing={submit}
             returnKeyType="search"
             value={input}
           />
-          <Pressable accessibilityRole="button" className={`min-h-11 justify-center rounded-lg border border-accent bg-accent-panel px-4 active:opacity-80 ${focusClass}`} onPress={submit}>
+          <Pressable accessibilityRole="button" className={`min-h-11 justify-center rounded-lg bg-accent-panel px-4 active:opacity-80 web:hover:bg-surface ${focusStyle}`} onPress={submit}>
             <Text className="text-label font-semibold text-accent">{messages.searchButton}</Text>
           </Pressable>
         </View>
       </View>
 
-      <View role="navigation" aria-labelledby="catalog-alphabet-label" className="gap-2">
+      <View role="navigation" aria-labelledby="catalog-alphabet-label" className="gap-2 border-t border-line pt-3">
         <View className="flex-row flex-wrap items-center justify-between gap-2">
           <Text nativeID="catalog-alphabet-label" className="text-label font-semibold text-ink">{messages.catalogArtistInitial}</Text>
           {(artist || initial) !== '' && (
-            <Link href={catalogPath} className={`rounded py-1 text-label font-semibold text-accent web:hover:underline ${focusClass}`}>
+            <Link href={catalogPath} className={`rounded py-1 text-label font-semibold text-accent web:hover:underline ${focusStyle}`}>
               {messages.catalogClearFilters}
             </Link>
           )}
@@ -107,9 +107,9 @@ export function CatalogFilterControls({ artist, initial }: CatalogFilters) {
                 <Pressable
                   accessibilityRole="link"
                   aria-current={selected ? 'true' : undefined}
-                  className={`min-h-11 min-w-11 items-center justify-center rounded-md border px-2.5 ${focusClass} ${selected ? 'border-accent bg-accent-panel' : 'border-edge bg-canvas active:bg-accent-panel web:hover:border-accent'}`}
+                  className={`min-h-11 min-w-11 items-center justify-center rounded-lg px-2.5 ${focusStyle} ${selected ? 'bg-accent' : 'bg-surface active:bg-accent-panel web:hover:bg-accent-panel'}`}
                 >
-                  <Text className={`text-label font-semibold ${selected ? 'text-accent' : 'text-ink'}`}>{letter || messages.catalogAllInitials}</Text>
+                  <Text className={`text-label font-semibold ${selected ? 'text-on-accent' : 'text-ink'}`}>{letter || messages.catalogAllInitials}</Text>
                 </Pressable>
               </Link>
             );

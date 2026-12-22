@@ -29,13 +29,13 @@ export function ArtistCard({ artist }: { artist: PublicArtist }) {
   return (
     <View role="listitem">
       <Link href={artistHref(artist.slug)} asChild>
-        <Pressable accessibilityRole="link" className="min-h-20 flex-1 flex-row items-center gap-3 rounded-xl border border-edge bg-panel p-3 active:bg-accent-panel sm:p-4 web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:border-accent">
+        <Pressable accessibilityRole="link" className="min-h-20 flex-1 flex-row items-center gap-3 rounded-xl border border-line bg-panel p-3 active:bg-accent-panel sm:p-4 web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:border-edge web:hover:bg-surface">
           <ArtistMonogram name={artist.name} />
           <View className="min-w-0 flex-1 gap-0.5">
             <Text className="text-section-title font-semibold text-ink">{artist.name}</Text>
             <ArtistSongCount count={artist.songCount} />
           </View>
-          <ChevronRight aria-hidden size={18} color={themeColors[theme].accent} />
+          <ChevronRight aria-hidden size={16} color={themeColors[theme].muted} />
         </Pressable>
       </Link>
     </View>
