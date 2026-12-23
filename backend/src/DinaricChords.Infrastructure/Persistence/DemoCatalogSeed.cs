@@ -37,7 +37,10 @@ public static class DemoCatalogSeed
 
             var songId = Guid.CreateVersion7();
             var arrangementId = Guid.CreateVersion7();
-            db.Songs.Add(new Song(songId, artist.Id, demo.Title, demo.SongSlug, isPublished: true));
+            db.Songs.Add(new Song(songId, artist.Id, demo.Title, demo.SongSlug, isPublished: true)
+            {
+                Genres = demo.Genres ?? []
+            });
             db.Arrangements.Add(new Arrangement(arrangementId, songId));
             db.ArrangementRevisions.Add(new ArrangementRevision(Guid.CreateVersion7(), arrangementId,
                 demo.OriginalKey, demo.ChordPro, isPublished: true, isClearedForPublication: true));
@@ -47,5 +50,6 @@ public static class DemoCatalogSeed
         await transaction.CommitAsync(cancellationToken);
     }
 
-    private sealed record DemoSong(string ArtistSlug, string SongSlug, string Title, string Artist, string OriginalKey, string ChordPro);
+    private sealed record DemoSong(string ArtistSlug, string SongSlug, string Title, string Artist, string OriginalKey,
+        string ChordPro, string[]? Genres);
 }

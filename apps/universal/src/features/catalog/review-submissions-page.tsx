@@ -13,6 +13,7 @@ import { liveSongPath } from './catalog-paths';
 import { ChordPreview } from './chord-sheet';
 import { TimingSummary } from './timing-fields.web';
 import { SongDraftsList } from './song-drafts-list';
+import { SongGenres } from './song-genres';
 import { useSubmissionCopy } from './submission-copy';
 
 const statuses: SubmissionStatus[] = ['pending', 'published', 'rejected'];
@@ -67,6 +68,7 @@ function SubmissionCard({ item, review, onReview }: {
           <Text className="text-body text-muted web:break-words">
             {[item.artist, item.originalKey, ...(review ? [item.isGuest ? accountCopy.guest : accountCopy.musician] : [])].join(' · ')}
           </Text>
+          <SongGenres genres={item.genres} />
         </View>
         <Text className="rounded-md bg-accent-panel px-2.5 py-1 text-caption font-semibold text-accent">{copy[item.status]}</Text>
       </View>

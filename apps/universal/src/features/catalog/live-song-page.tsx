@@ -10,6 +10,7 @@ import { useAccountCopy } from '../account/account-copy';
 import { AccountButton, AccountPage } from '../account/account-ui';
 import { listDemoSongs, type PublicSong } from './catalog';
 import { SongPage } from './song-page';
+import { SongGenres } from './song-genres';
 
 type State = { status: 'loading' | 'missing' | 'error' } | { status: 'arranged'; song: PublicSong } | { status: 'metadata'; song: SongSummary };
 const guid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
@@ -60,6 +61,7 @@ export function LiveSong({ id, artistSlug, songSlug }: { id?: string; artistSlug
   if (state.status === 'metadata') return (
     <AccountPage title={state.song.title}>
       <Text className="text-body text-ink">{state.song.artist}</Text>
+      <SongGenres genres={state.song.genres} />
       <Text className="text-body text-muted">{messages.chordsUnpublished}</Text>
     </AccountPage>
   );

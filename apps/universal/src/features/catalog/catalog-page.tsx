@@ -10,7 +10,7 @@ import { useAccountCopy } from '../account/account-copy';
 import { accountLinkClass } from '../account/account-ui';
 import { catalogPath, findSnapshotSong, listSnapshotSongs, publicUrl, songPath } from './catalog';
 import {
-  CatalogFilterControls, catalogHref, matchesCatalogFilters, parseArtistFilter, parseArtistInitial, type CatalogFilters,
+  CatalogFilterControls, catalogHref, matchesCatalogFilters, parseArtistFilter, parseArtistInitial, parseGenreFilter, type CatalogFilters,
 } from './catalog-filters';
 import { liveSongPath } from './catalog-paths';
 import { SongListItem } from './song-list-item';
@@ -20,11 +20,13 @@ function CatalogList({ page, filters }: { page: number; filters: CatalogFilters 
   const copy = useAccountCopy();
   const [live, setLive] = useState<SongPage>();
   const [failed, setFailed] = useState(false);
-  const { artist, initial } = filters;
+  const { artist, initial, genre } = filters;
 
   useEffect(() => {
     const controller = new AbortController();
-    void listSongs({ page, artist: artist || undefined, initial: initial || undefined }, {
+    void listSongs({ page, artist: artist || undefined, initial: initial || undefined, genre: genre || undefined,
+      exactGenre: genre ? true : undefined,
+    }, {
       signal: controller.signal, credentials: 'omit', cache: 'no-store',
     }).then((response) => {
       if (controller.signal.aborted) return;
@@ -34,16 +36,16 @@ function CatalogList({ page, filters }: { page: number; filters: CatalogFilters 
       if (!controller.signal.aborted) setFailed(true);
     });
     return () => controller.abort();
-  }, [artist, initial, page]);
+  }, [artist, initial, genre, page]);
 
   const snapshotSongs = listSnapshotSongs();
   const songs = live ? live.items.map((song) => {
     const snapshot = findSnapshotSong(song.artistSlug, song.songSlug);
     return { ...song, path: snapshot?.originalKey ? songPath(song) : liveSongPath(song.id), key: snapshot?.originalKey };
   }) : (page === 1 ? snapshotSongs : [])
-    .filter((song) => matchesCatalogFilters(song.artist, filters))
+    .filter((song) => matchesCatalogFilters(song.artist, filters, song.genres))
     .map((song) => ({ ...song, path: song.originalKey || !song.id ? songPath(song) : liveSongPath(song.id), key: song.originalKey }));
-  const noSongs = artist || initial ? messages.catalogNoMatches : messages.noSongs;
+  const noSongs = artist || initial || genre ? messages.catalogNoMatches : messages.noSongs;
   const emptyMessage = live || (failed && page === 1 && snapshotSongs.length > 0)
     ? noSongs : failed ? copy.catalogUnavailable : copy.loading;
 
@@ -53,7 +55,8 @@ function CatalogList({ page, filters }: { page: number; filters: CatalogFilters 
     ) : (
       <View role="list" className="gap-2">
         {songs.map((song) => (
-          <SongListItem key={`${song.artistSlug}/${song.songSlug}`} path={song.path} title={song.title} artist={song.artist} originalKey={song.key} />
+          <SongListItem key={`${song.artistSlug}/${song.songSlug}`} path={song.path} title={song.title}
+            artist={song.artist} originalKey={song.key} detail={song.genres?.join(', ')} />
         ))}
       </View>
     )}
@@ -67,13 +70,14 @@ function CatalogList({ page, filters }: { page: number; filters: CatalogFilters 
 
 export default function CatalogPage() {
   const { messages } = useLocale();
-  const params = useLocalSearchParams<{ artist?: string; initial?: string; page?: string }>();
+  const params = useLocalSearchParams<{ artist?: string; initial?: string; genre?: string; page?: string }>();
   const [hydrated, setHydrated] = useState(false);
   const artist = hydrated ? parseArtistFilter(params.artist) : '';
   const initial = hydrated ? parseArtistInitial(params.initial) : '';
+  const genre = hydrated ? parseGenreFilter(params.genre) : '';
   const parsedPage = hydrated && typeof params.page === 'string' ? Number(params.page) : 1;
   const page = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
-  const filters = { artist, initial };
+  const filters = { artist, initial, genre };
 
   useEffect(() => {
     // The static export cannot render URL query parameters.
@@ -98,7 +102,7 @@ export default function CatalogPage() {
 
         <CatalogFilterControls {...filters} />
 
-        <CatalogList key={JSON.stringify([artist, initial, page])} page={page} filters={filters} />
+        <CatalogList key={JSON.stringify([artist, initial, genre, page])} page={page} filters={filters} />
       </View>
     </PublicPage>
   );

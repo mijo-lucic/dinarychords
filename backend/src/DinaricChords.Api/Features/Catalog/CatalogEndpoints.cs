@@ -1,4 +1,5 @@
 using DinaricChords.Catalog.Application;
+using DinaricChords.Catalog.Domain;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace DinaricChords.Api.Features.Catalog;
@@ -8,6 +9,8 @@ internal static class CatalogEndpoints
     public static void MapCatalogEndpoints(this RouteGroupBuilder songs)
     {
         songs.MapGet("/", ListSongsAsync).WithName("ListSongs");
+        songs.MapGet("/genres", ListSongGenresAsync).WithName("ListSongGenres")
+            .WithSummary("List distinct genres from published songs");
         songs.MapGet("/{id:guid}", GetSongAsync).WithName("GetSong").ProducesProblem(404);
     }
 
@@ -21,7 +24,7 @@ internal static class CatalogEndpoints
 
     private static async Task<Results<Ok<SongPage>, ValidationProblem>> ListSongsAsync(
         ICatalogQueries catalog, CancellationToken cancellationToken, int page = 1, int pageSize = 25,
-        string? artist = null, string? initial = null)
+        string? artist = null, string? initial = null, string? genre = null, bool exactGenre = false)
     {
         if (Paging.Validate(page, pageSize) is { } problem)
         {
@@ -46,7 +49,24 @@ internal static class CatalogEndpoints
             });
         }
 
-        return TypedResults.Ok(await catalog.ListAsync(page, pageSize, artistName, artistInitial, cancellationToken));
+        var genreName = genre?.Trim();
+        if (genreName is { Length: > SongGenres.MaxLength } || genreName?.Any(char.IsControl) == true)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["genre"] = [$"Enter a genre of at most {SongGenres.MaxLength} characters."]
+            });
+        }
+
+        return TypedResults.Ok(await catalog.ListAsync(page, pageSize, artistName, artistInitial, genreName, exactGenre, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<SongGenrePage>, ValidationProblem>> ListSongGenresAsync(
+        ICatalogQueries catalog, HttpContext context, CancellationToken cancellationToken, int page = 1, int pageSize = 100)
+    {
+        context.Response.Headers.CacheControl = "no-store";
+        if (Paging.Validate(page, pageSize) is { } problem) return problem;
+        return TypedResults.Ok(await catalog.ListGenresAsync(page, pageSize, cancellationToken));
     }
 
     private static async Task<Results<Ok<ArtistPage>, ValidationProblem>> ListArtistsAsync(

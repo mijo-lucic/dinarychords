@@ -1,6 +1,7 @@
 import type { PropsWithChildren } from 'react';
 import { ScrollView, View } from 'react-native';
 
+import { mainContentId } from './accessibility-preferences';
 import { SiteFooter } from './site-footer';
 
 export function PublicPage({ children, wide = false, expandedFooter = false }: PropsWithChildren<{ wide?: boolean; expandedFooter?: boolean }>) {
@@ -8,7 +9,7 @@ export function PublicPage({ children, wide = false, expandedFooter = false }: P
 
   return (
     <ScrollView className="flex-1 bg-canvas" contentContainerClassName="grow" keyboardShouldPersistTaps="handled">
-      <View role="main" className={`mx-auto w-full grow px-5 sm:px-9 ${width}`}>
+      <View role="main" nativeID={mainContentId} tabIndex={-1} className={`mx-auto w-full grow px-5 sm:px-9 web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:-outline-offset-2 web:focus-visible:outline-accent ${width}`}>
         {children}
       </View>
       <SiteFooter expanded={expandedFooter} />

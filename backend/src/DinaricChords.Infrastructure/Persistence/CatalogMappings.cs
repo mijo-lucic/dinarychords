@@ -27,6 +27,7 @@ internal static class CatalogMappings
             entity.Property(song => song.Title).HasColumnName("title").HasMaxLength(250);
             entity.Property(song => song.Slug).HasColumnName("slug").HasMaxLength(250);
             entity.Property(song => song.IsPublished).HasColumnName("is_published");
+            entity.Property(song => song.Genres).HasColumnName("genres").HasDefaultValueSql("ARRAY[]::text[]");
             entity.HasIndex(song => new { song.ArtistId, song.Slug }).IsUnique();
             entity.HasOne<Artist>().WithMany().HasForeignKey(song => song.ArtistId).OnDelete(DeleteBehavior.Restrict);
         });
@@ -49,6 +50,7 @@ internal static class CatalogMappings
             entity.Property(row => row.Artist).HasMaxLength(200);
             entity.Property(row => row.Title).HasMaxLength(250);
             entity.Property(row => row.OriginalKey).HasMaxLength(32);
+            entity.Property(row => row.Genres).HasDefaultValueSql("ARRAY[]::text[]");
             entity.Property(row => row.Status).HasConversion<string>().HasMaxLength(16).IsConcurrencyToken();
             entity.HasIndex(row => new { row.Status, row.SubmittedAt, row.Id });
             entity.HasOne<AccountUser>().WithMany().HasForeignKey(row => row.ContributorId).OnDelete(DeleteBehavior.Restrict);
@@ -64,6 +66,7 @@ internal static class CatalogMappings
             entity.Property(row => row.Artist).HasMaxLength(200);
             entity.Property(row => row.Title).HasMaxLength(250);
             entity.Property(row => row.OriginalKey).HasMaxLength(32);
+            entity.Property(row => row.Genres).HasDefaultValueSql("ARRAY[]::text[]");
             entity.Property(row => row.Version).IsConcurrencyToken();
             entity.HasIndex(row => new { row.ContributorId, row.UpdatedAt, row.Id }).HasFilter("\"SubmissionId\" IS NULL");
             entity.HasOne<AccountUser>().WithMany().HasForeignKey(row => row.ContributorId).OnDelete(DeleteBehavior.Restrict);

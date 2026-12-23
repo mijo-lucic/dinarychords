@@ -10,12 +10,15 @@ type SaveState =
   | { kind: 'saving' }
   | { kind: 'failed'; error: unknown; unconfirmed?: SongDraftUpdate };
 
-export const emptyDraftContent: DraftContent = { artist: '', title: '', originalKey: '', chordPro: '' };
+export const emptyDraftContent: DraftContent = { artist: '', title: '', originalKey: '', chordPro: '', genres: [] };
 const saveDelayMs = 900;
 
 function sameContent(current: DraftContent, saved: DraftContent) {
+  const currentGenres = current.genres ?? [];
+  const savedGenres = saved.genres ?? [];
   return current.artist === saved.artist && current.title === saved.title
-    && current.originalKey === saved.originalKey && current.chordPro === saved.chordPro;
+    && current.originalKey === saved.originalKey && current.chordPro === saved.chordPro
+    && currentGenres.length === savedGenres.length && currentGenres.every((genre, index) => genre === savedGenres[index]);
 }
 
 export function useDraftAutosave(content: DraftContent, initialDraft: SongDraftDetails | undefined,

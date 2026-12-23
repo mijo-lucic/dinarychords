@@ -59,7 +59,7 @@ internal sealed partial class SongSubmissions(DinaricChordsDbContext db) : ISong
     {
         var items = await submissions.Skip((page - 1) * pageSize).Take(pageSize + 1)
             .Select(row => new SubmissionItem(row.Id, row.ContributorId == null, row.Artist, row.Title, row.OriginalKey,
-                row.ChordPro, row.SubmittedAt, row.Status, row.ReviewedAt, row.SongId)).ToListAsync(cancellationToken);
+                row.ChordPro, row.SubmittedAt, row.Status, row.ReviewedAt, row.SongId, row.Genres)).ToListAsync(cancellationToken);
         var hasMore = items.Count > pageSize;
         if (hasMore) items.RemoveAt(pageSize);
         return new(items, hasMore ? page + 1 : null);
@@ -91,7 +91,10 @@ internal sealed partial class SongSubmissions(DinaricChordsDbContext db) : ISong
                 return new(null, SubmissionConflict.DuplicateSong);
             }
 
-            var song = new Song(Guid.NewGuid(), artist.Id, submission.Title, songSlug, isPublished: true);
+            var song = new Song(Guid.NewGuid(), artist.Id, submission.Title, songSlug, isPublished: true)
+            {
+                Genres = submission.Genres
+            };
             var arrangement = new Arrangement(Guid.NewGuid(), song.Id);
             db.Songs.Add(song);
             db.Arrangements.Add(arrangement);
@@ -117,6 +120,7 @@ internal sealed partial class SongSubmissions(DinaricChordsDbContext db) : ISong
     private static SubmissionResult MatchSubmission(SongSubmission existing, SongSubmission requested) =>
         existing.ContributorId == requested.ContributorId && existing.Artist == requested.Artist && existing.Title == requested.Title
         && existing.OriginalKey == requested.OriginalKey && existing.ChordPro == requested.ChordPro
+        && existing.Genres.SequenceEqual(requested.Genres)
             ? Receipt(existing) : new(null, SubmissionConflict.RequestId);
 
     private static SubmissionResult MatchReview(SongSubmission submission, bool publish) =>

@@ -30,7 +30,7 @@ export function CatalogSearchForm({ query = '', showLabel = true }: { query?: st
     <View accessibilityRole="search" className="w-full max-w-xl gap-2">
       {showLabel && <Text nativeID="catalog-search-label" className="text-label font-semibold text-ink">{messages.searchInput}</Text>}
       <View className="flex-row flex-wrap items-center gap-2">
-        <View className="min-w-[172px] flex-1 justify-center">
+        <View className="min-w-[172px] flex-1 justify-center web:min-w-[min(100%,calc(10.75rem*var(--text-scale,1)))]">
           <TextInput
             aria-labelledby={showLabel ? 'catalog-search-label' : undefined}
             accessibilityLabel={messages.searchInput}

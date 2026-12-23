@@ -117,6 +117,70 @@ public sealed class CatalogContractTests(PostgreSqlFixture postgres) : IClassFix
     }
 
     [Fact]
+    public async Task GenreFiltersMatchAnyPublishedLabelBeforePaging()
+    {
+        var artist = new Artist(Guid.NewGuid(), "Vrtni sastav", "vrtni-sastav");
+        var other = new Artist(Guid.NewGuid(), "Zeleni oblak", "zeleni-oblak");
+        var first = new Song(Guid.NewGuid(), artist.Id, "Jutro", "jutro", isPublished: true)
+        {
+            Genres = ["Folk", "Alternativni rok"]
+        };
+        var second = new Song(Guid.NewGuid(), artist.Id, "Rijeka", "rijeka", isPublished: true)
+        {
+            Genres = ["Rok"]
+        };
+        database.AddRange(artist, other, first, second,
+            new Song(Guid.NewGuid(), artist.Id, "Bez žanra", "bez-zanra", isPublished: true),
+            new Song(Guid.NewGuid(), artist.Id, "Privatna pjesma", "aaa") { Genres = ["Rok"] },
+            new Song(Guid.NewGuid(), other.Id, "Druga pjesma", "druga", isPublished: true) { Genres = ["Rok"] });
+        await database.SaveChangesAsync();
+
+        const string filters = "artist=vrtni&initial=V&genre=%20ROK%20&pageSize=1";
+        using var page = await ReadJsonAsync($"{Songs}?{filters}");
+        Assert.Equal(first.Id, Assert.Single(page.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        Assert.Equal(2, page.RootElement.GetProperty("nextPage").GetInt32());
+
+        using var next = await ReadJsonAsync($"{Songs}?{filters}&page=2");
+        Assert.Equal(second.Id, Assert.Single(next.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        Assert.Equal(JsonValueKind.Null, next.RootElement.GetProperty("nextPage").ValueKind);
+
+        using var missing = await ReadJsonAsync($"{Songs}?genre=%25");
+        Assert.Empty(missing.RootElement.GetProperty("items").EnumerateArray());
+        using var invalid = await ReadJsonAsync($"{Songs}?genre={new string('a', 51)}", HttpStatusCode.BadRequest);
+        Assert.NotEmpty(invalid.RootElement.GetProperty("errors").GetProperty("genre").EnumerateArray());
+
+        using var exact = await ReadJsonAsync($"{Songs}?genre=ROK&exactGenre=true&artist=vrtni");
+        Assert.Equal(second.Id, Assert.Single(exact.RootElement.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+    }
+
+    [Fact]
+    public async Task SongGenrePagesListOnlyDistinctPublishedGenres()
+    {
+        var artist = new Artist(Guid.NewGuid(), "Vrtni sastav", "vrtni-sastav");
+        database.AddRange(artist,
+            new Song(Guid.NewGuid(), artist.Id, "Jutro", "jutro", isPublished: true) { Genres = ["Rok", "Folk"] },
+            new Song(Guid.NewGuid(), artist.Id, "Rijeka", "rijeka", isPublished: true) { Genres = ["rok", "Pop"] },
+            new Song(Guid.NewGuid(), artist.Id, "Odjek", "odjek", isPublished: true),
+            new Song(Guid.NewGuid(), artist.Id, "Privatna pjesma", "privatna") { Genres = ["Blues"] });
+        await database.SaveChangesAsync();
+
+        using var response = await client.GetAsync($"{Songs}/genres?pageSize=2");
+        response.EnsureSuccessStatusCode();
+        Assert.True(response.Headers.CacheControl!.NoStore);
+        using var first = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(new[] { "Folk", "Pop" },
+            first.RootElement.GetProperty("items").EnumerateArray().Select(item => item.GetString()));
+        Assert.Equal(2, first.RootElement.GetProperty("nextPage").GetInt32());
+
+        using var second = await ReadJsonAsync($"{Songs}/genres?page=2&pageSize=2");
+        Assert.Equal("rok", Assert.Single(second.RootElement.GetProperty("items").EnumerateArray()).GetString()!.ToLowerInvariant());
+        Assert.Equal(JsonValueKind.Null, second.RootElement.GetProperty("nextPage").ValueKind);
+
+        using var invalid = await ReadJsonAsync($"{Songs}/genres?pageSize=0", HttpStatusCode.BadRequest);
+        Assert.NotEmpty(invalid.RootElement.GetProperty("errors").GetProperty("pageSize").EnumerateArray());
+    }
+
+    [Fact]
     public async Task ArrangementsRequireAPublishedSongAndClearedRevision()
     {
         var artist = new Artist(Guid.NewGuid(), "Tiha obala", "tiha-obala");

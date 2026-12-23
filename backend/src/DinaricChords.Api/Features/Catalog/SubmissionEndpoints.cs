@@ -63,9 +63,13 @@ internal static partial class SubmissionEndpoints
         var chordPro = input.ChordPro?.ReplaceLineEndings("\n") ?? "";
         if (input.Id == Guid.Empty) errors["id"] = ["Supply a unique request ID."];
         ValidateSubmission(artist, title, originalKey, chordPro, input.RightsAttested, errors);
+        var genres = ValidateGenres(input.Genres, errors);
         if (errors.Count > 0) return TypedResults.ValidationProblem(errors);
 
-        var submission = new SongSubmission(input.Id, contributor, artist, title, originalKey, chordPro, clock.GetUtcNow());
+        var submission = new SongSubmission(input.Id, contributor, artist, title, originalKey, chordPro, clock.GetUtcNow())
+        {
+            Genres = genres ?? []
+        };
         var result = await submissions.SubmitAsync(submission, cancellationToken);
         return result.Receipt is { } receipt ? TypedResults.Ok(receipt) : Conflict(result.Conflict);
     }
@@ -141,6 +145,14 @@ internal static partial class SubmissionEndpoints
     private static bool ValidName(string value, int max) => value.Length is > 0 && value.Length <= max
         && !value.Any(char.IsControl) && SongSubmission.Slug(value) is { Length: > 0 } slug && slug.Length <= max;
 
+    private static string[]? ValidateGenres(string[]? input, Dictionary<string, string[]> errors)
+    {
+        if (input is null) return null;
+        if (SongGenres.TryNormalize(input, out var genres)) return genres;
+        errors["genres"] = [$"Enter up to {SongGenres.MaxCount} genres of 1–{SongGenres.MaxLength} characters each, without commas or control characters."];
+        return null;
+    }
+
     private static ProblemHttpResult Conflict(SubmissionConflict? conflict) => TypedResults.Problem(conflict switch
     {
         SubmissionConflict.DuplicateSong => "A song with this title already exists for this artist.",
@@ -153,5 +165,6 @@ internal static partial class SubmissionEndpoints
         type: conflict == SubmissionConflict.DraftChanged ? "urn:dinaricchords:draft-changed" : null);
 }
 
-internal sealed record NewSongSubmission(Guid Id, string Artist, string Title, string OriginalKey, string ChordPro, bool RightsAttested);
+internal sealed record NewSongSubmission(Guid Id, string Artist, string Title, string OriginalKey, string ChordPro,
+    bool RightsAttested, string[]? Genres = null);
 internal sealed record SubmissionReview(string Decision, bool RightsCleared);

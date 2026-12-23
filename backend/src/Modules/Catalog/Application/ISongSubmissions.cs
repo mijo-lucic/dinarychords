@@ -4,14 +4,15 @@ namespace DinaricChords.Catalog.Application;
 
 public sealed record SubmissionReceipt(Guid Id, SubmissionStatus Status, Guid? SongId);
 public sealed record SubmissionItem(Guid Id, bool IsGuest, string Artist, string Title, string OriginalKey,
-    string ChordPro, DateTimeOffset SubmittedAt, SubmissionStatus Status, DateTimeOffset? ReviewedAt, Guid? SongId);
+    string ChordPro, DateTimeOffset SubmittedAt, SubmissionStatus Status, DateTimeOffset? ReviewedAt, Guid? SongId, string[] Genres);
 public sealed record SubmissionPage(IReadOnlyList<SubmissionItem> Items, int? NextPage);
 
 public enum SubmissionConflict { RequestId, DuplicateSong, AlreadyReviewed, ConcurrentChange, DraftChanged, InvalidArrangement }
 public sealed record SubmissionResult(SubmissionReceipt? Receipt, SubmissionConflict? Conflict = null);
 
-public sealed record SongDraftUpdate(int Version, string Artist, string Title, string OriginalKey, string ChordPro);
-public sealed record SongDraftDetails(Guid Id, int Version, string Artist, string Title, string OriginalKey, string ChordPro, DateTimeOffset UpdatedAt);
+public sealed record SongDraftUpdate(int Version, string Artist, string Title, string OriginalKey, string ChordPro, string[]? Genres = null);
+public sealed record SongDraftDetails(Guid Id, int Version, string Artist, string Title, string OriginalKey, string ChordPro,
+    DateTimeOffset UpdatedAt, string[] Genres);
 public sealed record SongDraftSummary(Guid Id, string Artist, string Title, string OriginalKey, DateTimeOffset UpdatedAt);
 public sealed record SongDraftPage(IReadOnlyList<SongDraftSummary> Items, int? NextPage);
 public sealed record DraftSaveResult(SongDraftDetails? Draft, bool Conflict = false);

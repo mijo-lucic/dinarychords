@@ -53,6 +53,7 @@ internal static partial class SubmissionEndpoints
 
         var draft = NormalizeDraft(input);
         var errors = ValidateDraftIdentity(id, draft.Version, minimumVersion: 0);
+        draft = draft with { Genres = ValidateGenres(draft.Genres, errors) };
         if (!ValidDraftField(draft.Artist, 200)) errors["artist"] = ["Limit the artist name to 200 characters."];
         if (!ValidDraftField(draft.Title, 250)) errors["title"] = ["Limit the title to 250 characters."];
         if (!ValidDraftField(draft.OriginalKey, 32)) errors["originalKey"] = ["Limit the key to 32 characters."];
@@ -80,6 +81,7 @@ internal static partial class SubmissionEndpoints
 
         var draft = NormalizeDraft(input.Draft);
         var errors = ValidateDraftIdentity(id, draft.Version, minimumVersion: 1);
+        draft = draft with { Genres = ValidateGenres(draft.Genres, errors) };
         ValidateSubmission(draft.Artist, draft.Title, draft.OriginalKey, draft.ChordPro, input.RightsAttested, errors);
         if (errors.Count > 0) return TypedResults.ValidationProblem(errors);
 

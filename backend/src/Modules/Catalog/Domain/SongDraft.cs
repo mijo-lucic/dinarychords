@@ -9,23 +9,25 @@ public sealed class SongDraft(Guid id, Guid contributorId)
     public string Title { get; private set; } = "";
     public string OriginalKey { get; private set; } = "";
     public string ChordPro { get; private set; } = "";
+    public string[] Genres { get; private set; } = [];
     public int Version { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
-    public void Save(string artist, string title, string originalKey, string chordPro, DateTimeOffset now)
+    public void Save(string artist, string title, string originalKey, string chordPro, string[] genres, DateTimeOffset now)
     {
         if (SubmissionId.HasValue) throw new InvalidOperationException("This draft has been submitted.");
         Artist = artist;
         Title = title;
         OriginalKey = originalKey;
         ChordPro = chordPro;
+        Genres = genres;
         UpdatedAt = now;
         Version++;
     }
 
     public void Complete(Guid submissionId, DateTimeOffset now)
     {
-        Save("", "", "", "", now);
+        Save("", "", "", "", [], now);
         SubmissionId = submissionId;
     }
 }

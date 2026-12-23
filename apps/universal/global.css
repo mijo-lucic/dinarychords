@@ -1,3 +1,28 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root[data-text-size="125"] { --text-scale: 1.25; }
+:root[data-text-size="150"] { --text-scale: 1.5; }
+
+:root[data-high-contrast] {
+  --theme-canvas: #F7F8FC;
+  --theme-line: #69758C;
+  --theme-edge: #48556E;
+  --theme-ink: #0B1020;
+  --theme-muted: #28364E;
+  --theme-accent: #2F208E;
+  --theme-accent-hover: #210C6D;
+  --theme-accent-panel: #E6E0FC;
+}
+
+:root.dark[data-high-contrast] {
+  --theme-canvas: #0B0D15;
+  --theme-line: #8E9AB5;
+  --theme-edge: #A3ABC5;
+  --theme-ink: #FFFFFF;
+  --theme-muted: #E2E8FA;
+  --theme-accent: #DDD7FF;
+  --theme-accent-hover: #F0EBFF;
+  --theme-accent-panel: #382D65;
+}

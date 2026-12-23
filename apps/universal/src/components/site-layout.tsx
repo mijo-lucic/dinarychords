@@ -19,6 +19,7 @@ import { browserSession } from '../features/account/browser-session';
 import { artistsPath, catalogPath, searchPath } from '../features/catalog/catalog-paths';
 import { LocaleControl } from '../localization/locale-control';
 import { useLocale } from '../localization/locale-provider';
+import { AccessibilityControl, SkipLink } from './accessibility-control';
 import { MobileSidebar } from './mobile-sidebar';
 import { themeColors } from './theme';
 import { ThemeToggle, useTheme } from './theme-control';
@@ -107,6 +108,7 @@ export function SiteLayout({ children }: PropsWithChildren) {
 
   return (
     <View className="flex-1 bg-canvas">
+      <SkipLink />
       <View role="banner" className="z-10 flex-row items-center gap-2 border-b border-line bg-panel px-3 py-2 sm:gap-3 sm:px-5">
         <Pressable
           accessibilityRole="button"
@@ -143,7 +145,7 @@ export function SiteLayout({ children }: PropsWithChildren) {
                 style={{ width: 42, height: 36, flexShrink: 0 }}
                 aria-hidden
               />
-              <Text numberOfLines={1} className="shrink text-section-title font-bold tracking-tight text-ink">
+              <Text numberOfLines={1} className="shrink text-section-title font-bold tracking-tight text-ink web:max-[359px]:hidden">
                 Dinaric<Text className="text-accent">Chords</Text>
               </Text>
             </Pressable>
@@ -160,6 +162,7 @@ export function SiteLayout({ children }: PropsWithChildren) {
             <Text className="hidden text-label font-semibold text-accent sm:flex">{messages.search}</Text>
           </Pressable>
         </Link>
+        <AccessibilityControl />
         <View className="hidden flex-row items-center gap-2 lg:flex">
           <Preferences />
         </View>

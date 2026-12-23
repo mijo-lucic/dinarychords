@@ -41,7 +41,7 @@ internal sealed class ArrangementQueries(DinaricChordsDbContext db) : IArrangeme
         PublicChords(artistSlug, songSlug)
             .OrderBy(chord => chord.Arrangement.DisplayOrder).ThenBy(chord => chord.Arrangement.Id)
             .Select(chord => new PublicSongChords(chord.Artist.Slug, chord.Song.Slug, chord.Song.Title, chord.Artist.Name,
-                chord.Revision.OriginalKey, chord.Revision.ChordPro))
+                chord.Revision.OriginalKey, chord.Revision.ChordPro, chord.Song.Genres))
             .FirstOrDefaultAsync(cancellationToken);
 
     public Task<bool> HasSongChordsAsync(string artistSlug, string songSlug, CancellationToken cancellationToken) =>

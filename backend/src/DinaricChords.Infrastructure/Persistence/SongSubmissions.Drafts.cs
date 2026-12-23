@@ -42,7 +42,7 @@ internal sealed partial class SongSubmissions
             return MatchDraftSave(draft, input);
         }
 
-        draft.Save(input.Artist, input.Title, input.OriginalKey, input.ChordPro, now);
+        draft.Save(input.Artist, input.Title, input.OriginalKey, input.ChordPro, input.Genres ?? draft.Genres, now);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
@@ -69,7 +69,10 @@ internal sealed partial class SongSubmissions
             return new(null, SubmissionConflict.DuplicateSong);
         }
 
-        var submission = new SongSubmission(Guid.NewGuid(), contributorId, input.Artist, input.Title, input.OriginalKey, input.ChordPro, now);
+        var submission = new SongSubmission(Guid.NewGuid(), contributorId, input.Artist, input.Title, input.OriginalKey, input.ChordPro, now)
+        {
+            Genres = input.Genres ?? draft.Genres
+        };
         db.SongSubmissions.Add(submission);
         draft.Complete(submission.Id, now);
         try
@@ -88,14 +91,14 @@ internal sealed partial class SongSubmissions
         db.SongDrafts.Where(row => row.Id == id && row.ContributorId == contributorId);
 
     private static SongDraftDetails DraftDetails(SongDraft draft) =>
-        new(draft.Id, draft.Version, draft.Artist, draft.Title, draft.OriginalKey, draft.ChordPro, draft.UpdatedAt);
+        new(draft.Id, draft.Version, draft.Artist, draft.Title, draft.OriginalKey, draft.ChordPro, draft.UpdatedAt, draft.Genres);
 
     private static DraftSaveResult MatchDraftSave(SongDraft? draft, SongDraftUpdate input)
     {
         if (draft is null) return new(null);
         if (draft.SubmissionId is null && draft.Version == input.Version + 1
             && draft.Artist == input.Artist && draft.Title == input.Title && draft.OriginalKey == input.OriginalKey
-            && draft.ChordPro == input.ChordPro)
+            && draft.ChordPro == input.ChordPro && (input.Genres is null || draft.Genres.SequenceEqual(input.Genres)))
         {
             return new(DraftDetails(draft));
         }
@@ -109,7 +112,7 @@ internal sealed partial class SongSubmissions
         {
             var existing = await db.SongSubmissions.AsNoTracking().SingleAsync(row => row.Id == submissionId, cancellationToken);
             if (existing.Artist == input.Artist && existing.Title == input.Title && existing.OriginalKey == input.OriginalKey
-                && existing.ChordPro == input.ChordPro)
+                && existing.ChordPro == input.ChordPro && (input.Genres is null || existing.Genres.SequenceEqual(input.Genres)))
             {
                 return Receipt(existing);
             }

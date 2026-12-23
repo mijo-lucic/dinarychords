@@ -22,17 +22,24 @@ const emptyForm = { ...emptyDraftContent, rightsAttested: false };
 type SongInput = Omit<NewSongSubmission, 'id'>;
 const myDraftsPath = { pathname: '/moje-prijave', params: { tab: 'drafts' } } as const;
 const draftIdPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const maxGenres = 10;
+const maxGenreLength = 50;
+const controlCharacter = /[\u0000-\u001f\u007f-\u009f]/;
 
-function SongField({ name, label, value, onChange, maxLength, disabled }: {
-  name: string; label: string; value: string; onChange: (value: string) => void; maxLength: number;
-  disabled: boolean;
+function SongField({ name, label, value, onChange, maxLength, disabled, hint, error }: {
+  name: string; label: string; value: string; onChange: (value: string) => void; maxLength?: number;
+  disabled: boolean; hint?: string; error?: string;
 }) {
   return (
     <View className="min-w-0 flex-1 gap-2">
       <Text nativeID={`song-${name}-label`} className="text-label font-semibold text-ink">{label}</Text>
-      <TextInput accessibilityLabel={label} aria-labelledby={`song-${name}-label`} aria-required
+      <TextInput accessibilityLabel={label} aria-labelledby={`song-${name}-label`} aria-required={!hint}
+        aria-describedby={error ? `song-${name}-hint song-${name}-error` : hint ? `song-${name}-hint` : undefined}
+        aria-invalid={Boolean(error)}
         value={value} onChangeText={onChange} maxLength={maxLength} editable={!disabled} autoCorrect={false}
         className="min-h-11 rounded-lg border border-edge bg-panel px-3 py-2.5 text-field text-ink web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-accent" />
+      {hint && <Text nativeID={`song-${name}-hint`} className="text-caption text-muted">{hint}</Text>}
+      {error && <Text nativeID={`song-${name}-error`} role="alert" className="text-caption text-ink">{error}</Text>}
     </View>
   );
 }
@@ -47,6 +54,7 @@ function SongEditor({ initialDraft }: { initialDraft?: SongDraftDetails }) {
     artist: initialDraft.artist, title: initialDraft.title, originalKey: initialDraft.originalKey,
     chordPro: initialDraft.chordPro, rightsAttested: false,
   } : emptyForm);
+  const [genresText, setGenresText] = useState(() => initialDraft?.genres?.join(', ') ?? '');
   const [optOut, setOptOut] = useState(false);
   const [pending, setPending] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -56,8 +64,13 @@ function SongEditor({ initialDraft }: { initialDraft?: SongDraftDetails }) {
   const isMusician = profile?.roles.includes(musicianRole) === true;
   const autosaveEnabled = isMusician && !optOut;
   const { artist, title, originalKey, chordPro } = form;
-  const content = useMemo(() => ({ artist, title, originalKey, chordPro }), [artist, title, originalKey, chordPro]);
-  const autosave = useDraftAutosave(content, initialDraft, { enabled: autosaveEnabled, paused: pending || receipt !== undefined });
+  const genres = useMemo(() => genresText.split(',').map((name) => name.trim()).filter(Boolean), [genresText]);
+  const invalidGenres = genres.length > maxGenres
+    || genres.some((genre) => genre.length > maxGenreLength || controlCharacter.test(genre));
+  const content = useMemo(() => ({ artist, title, originalKey, chordPro, genres }), [artist, title, originalKey, chordPro, genres]);
+  const autosave = useDraftAutosave(content, initialDraft, {
+    enabled: autosaveEnabled, paused: pending || receipt !== undefined || invalidGenres,
+  });
   const saved = autosave.draft;
   const guest = !saved && (!isMusician || optOut);
   const readOnly = saved !== undefined && !isMusician;
@@ -83,7 +96,7 @@ function SongEditor({ initialDraft }: { initialDraft?: SongDraftDetails }) {
   }
 
   async function submit() {
-    if (awaitingSave) return;
+    if (awaitingSave || invalidGenres) return;
     const timingErrors = readTiming(scanSheet(form.chordPro)).errors;
     if (timingErrors.length) {
       setErrors([t('invalid') + ' ' + timingErrors.join(', ')]);
@@ -103,7 +116,7 @@ function SongEditor({ initialDraft }: { initialDraft?: SongDraftDetails }) {
         }));
       } else {
         if (!request.current || request.current.guest !== guest) request.current = { id: randomUUID(), guest };
-        setReceipt(await browserSession.submitSong({ ...form, id: request.current.id }, guest));
+        setReceipt(await browserSession.submitSong({ ...content, rightsAttested: form.rightsAttested, id: request.current.id }, guest));
       }
     } catch (error) {
       setErrors(errorMessages(error, saved !== undefined));
@@ -116,6 +129,7 @@ function SongEditor({ initialDraft }: { initialDraft?: SongDraftDetails }) {
     request.current = null;
     autosave.reset();
     setForm(emptyForm);
+    setGenresText('');
     setReceipt(undefined);
   }
 
@@ -148,6 +162,11 @@ function SongEditor({ initialDraft }: { initialDraft?: SongDraftDetails }) {
             <SongField name="artist" label={messages.artist} value={form.artist} onChange={(value) => update('artist', value)} maxLength={200} disabled={disabled} />
             <SongField name="key" label={messages.key} value={form.originalKey} onChange={(value) => update('originalKey', value)} maxLength={32} disabled={disabled} />
           </View>
+          <SongField name="genres" label={messages.genres} value={genresText} disabled={disabled}
+            hint={editor.genresHint} error={invalidGenres ? editor.genresInvalid : undefined} onChange={(value) => {
+              request.current = null;
+              setGenresText(value);
+            }} />
         </View>
         {autosaveEnabled && <View className="flex-row flex-wrap items-center justify-between gap-2 rounded-xl border border-edge bg-panel px-4 py-2">
           <View className="min-w-0 flex-1 gap-1">
@@ -169,7 +188,7 @@ function SongEditor({ initialDraft }: { initialDraft?: SongDraftDetails }) {
           <AccountCheckbox label={copy.rights} checked={form.rightsAttested} onChange={(value) => update('rightsAttested', value)} disabled={disabled} />
           {errors.length > 0 && <Text role="alert" className="text-body text-ink">{errors.join('\n')}</Text>}
           <AccountButton label={pending ? copy.working : autosaveEnabled ? editor.submitDraft : copy.submit}
-            disabled={disabled || awaitingSave} onPress={submit} primary />
+            disabled={disabled || awaitingSave || invalidGenres} onPress={submit} primary />
           {saved && <Link href={myDraftsPath} className={accountLinkClass}>{editor.mySubmissions}</Link>}
         </View>
       </>}

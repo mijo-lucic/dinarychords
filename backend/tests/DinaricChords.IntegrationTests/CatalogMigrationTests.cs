@@ -68,20 +68,24 @@ public sealed class CatalogMigrationTests(PostgreSqlFixture postgres) : IClassFi
         await database.Database.GetService<IMigrator>().MigrateAsync("20261210142615_SongSubmissions");
         var existingSubmission = new SongSubmission(Guid.NewGuid(), null, "Vrtni sastav", "Vrtne staze", "C",
             "[C]Vrtne staze", DateTimeOffset.UtcNow);
-        database.Add(existingSubmission);
-        await database.SaveChangesAsync();
-        database.ChangeTracker.Clear();
+        await database.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO catalog.song_submissions ("Id", "Artist", "Title", "OriginalKey", "ChordPro", "SubmittedAt", "Status")
+            VALUES ({existingSubmission.Id}, {existingSubmission.Artist}, {existingSubmission.Title}, {existingSubmission.OriginalKey},
+                    {existingSubmission.ChordPro}, {existingSubmission.SubmittedAt}, {nameof(SubmissionStatus.Pending)});
+            """);
         await database.Database.MigrateAsync();
 
         var restoredSubmission = await database.Set<SongSubmission>().SingleAsync(row => row.Id == existingSubmission.Id);
         Assert.Equal(SubmissionStatus.Pending, restoredSubmission.Status);
         Assert.Equal(existingSubmission.ChordPro, restoredSubmission.ChordPro);
+        Assert.Empty(restoredSubmission.Genres);
         Assert.Empty(await database.Set<SongDraft>().ToListAsync());
         var restoredSong = await database.Set<Song>().SingleAsync(existing => existing.Id == song.Id);
         var restoredRevision = await database.Set<ArrangementRevision>().SingleAsync(existing => existing.Id == revision.Id);
         Assert.Equal(artist.Id, restoredSong.ArtistId);
         Assert.Equal(song.Slug, restoredSong.Slug);
         Assert.True(restoredSong.IsPublished);
+        Assert.Empty(restoredSong.Genres);
         Assert.Equal(arrangement.Id, restoredRevision.ArrangementId);
         Assert.Equal(revision.ChordPro, restoredRevision.ChordPro);
         Assert.True(restoredRevision.IsPublished);

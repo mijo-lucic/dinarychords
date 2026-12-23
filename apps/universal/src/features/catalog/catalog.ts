@@ -8,6 +8,7 @@ type SongMetadata = {
   songSlug: string;
   title: string;
   artist: string;
+  genres?: readonly string[];
 };
 
 export type PublicSong = SongMetadata & {

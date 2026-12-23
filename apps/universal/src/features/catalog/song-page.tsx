@@ -7,6 +7,7 @@ import { useLocale } from '../../localization/locale-provider';
 import { artistHref } from '../artists/artist-catalog';
 import { publicUrl, songPath, type PublicSong } from './catalog';
 import { ChordViewer } from './chord-viewer';
+import { SongGenres } from './song-genres';
 
 export function SongPage({ song, live = false }: { song: PublicSong; live?: boolean }) {
   const { messages } = useLocale();
@@ -33,6 +34,7 @@ export function SongPage({ song, live = false }: { song: PublicSong; live?: bool
         <Link href={artistHref(song.artistSlug)} className="min-h-11 self-start rounded py-2.5 text-body font-semibold text-accent web:focus-visible:outline web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-accent web:hover:underline">
           {song.artist}
         </Link>
+        <SongGenres genres={song.genres} />
       </View>
 
       <ChordViewer key={path} {...song} />

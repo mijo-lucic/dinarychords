@@ -26,7 +26,8 @@ async function readSong(origin, song) {
   if (!song || !nonEmptyString(song.id) || !guid.test(song.id)
     || !nonEmptyString(song.artistSlug) || !slug.test(song.artistSlug)
     || !nonEmptyString(song.songSlug) || !slug.test(song.songSlug)
-    || !nonEmptyString(song.title) || !nonEmptyString(song.artist)) {
+    || !nonEmptyString(song.title) || !nonEmptyString(song.artist)
+    || (song.genres !== undefined && (!Array.isArray(song.genres) || !song.genres.every(nonEmptyString)))) {
     throw new Error('Catalog API returned an invalid song.');
   }
 
@@ -36,6 +37,7 @@ async function readSong(origin, song) {
     songSlug: song.songSlug,
     title: song.title,
     artist: song.artist,
+    genres: song.genres ?? [],
   };
   const arrangements = await readJson(origin, getListSongArrangementsUrl(song.id));
   if (!Array.isArray(arrangements)) {

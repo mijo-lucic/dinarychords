@@ -148,6 +148,13 @@ namespace DinaricChords.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("artist_id");
 
+                    b.PrimitiveCollection<string[]>("Genres")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("genres")
+                        .HasDefaultValueSql("ARRAY[]::text[]");
+
                     b.Property<bool>("IsPublished")
                         .HasColumnType("boolean")
                         .HasColumnName("is_published");
@@ -188,6 +195,12 @@ namespace DinaricChords.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("ContributorId")
                         .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<string[]>("Genres")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("ARRAY[]::text[]");
 
                     b.Property<string>("OriginalKey")
                         .IsRequired()
@@ -236,6 +249,12 @@ namespace DinaricChords.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid?>("ContributorId")
                         .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<string[]>("Genres")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("ARRAY[]::text[]");
 
                     b.Property<string>("OriginalKey")
                         .IsRequired()

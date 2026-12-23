@@ -15,6 +15,7 @@ public sealed partial class SongSubmission(Guid id, Guid? contributorId, string 
     public string Title { get; private set; } = title;
     public string OriginalKey { get; private set; } = originalKey;
     public string ChordPro { get; private set; } = chordPro;
+    public string[] Genres { get; init; } = [];
     public DateTimeOffset SubmittedAt { get; private set; } = submittedAt;
     public SubmissionStatus Status { get; private set; } = SubmissionStatus.Pending;
     public Guid? ReviewerId { get; private set; }

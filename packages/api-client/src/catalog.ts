@@ -34,6 +34,7 @@ export interface ArtistSongSummary {
   artist: string;
   /** @nullable */
   originalKey: string | null;
+  genres: string[];
 }
 
 export interface ArtistSummary {
@@ -70,6 +71,8 @@ export interface NewSongSubmission {
   originalKey: string;
   chordPro: string;
   rightsAttested: boolean;
+  /** @nullable */
+  genres?: string[] | null;
 }
 
 export interface PreferencesUpdate {
@@ -107,6 +110,7 @@ export interface PublicSongChords {
   artist: string;
   originalKey: string;
   chordPro: string;
+  genres: string[];
 }
 
 export interface SearchHit {
@@ -135,6 +139,7 @@ export interface SongDraftDetails {
   originalKey: string;
   chordPro: string;
   updatedAt: string;
+  genres: string[];
 }
 
 export interface SongDraftPage {
@@ -162,6 +167,14 @@ export interface SongDraftUpdate {
   title: string;
   originalKey: string;
   chordPro: string;
+  /** @nullable */
+  genres?: string[] | null;
+}
+
+export interface SongGenrePage {
+  items: string[];
+  /** @nullable */
+  nextPage: number | null;
 }
 
 export interface SongPage {
@@ -176,6 +189,7 @@ export interface SongSummary {
   songSlug: string;
   title: string;
   artist: string;
+  genres: string[];
 }
 
 export interface SubmissionItem {
@@ -191,6 +205,7 @@ export interface SubmissionItem {
   reviewedAt: string | null;
   /** @nullable */
   songId: string | null;
+  genres: string[];
 }
 
 export interface SubmissionPage {
@@ -226,6 +241,13 @@ page?: number;
 pageSize?: number;
 artist?: string;
 initial?: string;
+genre?: string;
+exactGenre?: boolean;
+};
+
+export type ListSongGenresParams = {
+page?: number;
+pageSize?: number;
 };
 
 export type ListArtistsParams = {
@@ -310,6 +332,62 @@ export const listSongs = async (params?: ListSongsParams, options?: RequestInit)
   
   const data: listSongsResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as listSongsResponse
+}
+
+
+
+/**
+ * @summary List distinct genres from published songs
+ */
+export type listSongGenresResponse200 = {
+  data: SongGenrePage
+  status: 200
+}
+
+export type listSongGenresResponse400 = {
+  data: HttpValidationProblemDetails
+  status: 400
+}
+
+export type listSongGenresResponseSuccess = (listSongGenresResponse200) & {
+  headers: Headers;
+};
+export type listSongGenresResponseError = (listSongGenresResponse400) & {
+  headers: Headers;
+};
+
+export type listSongGenresResponse = (listSongGenresResponseSuccess | listSongGenresResponseError)
+
+export const getListSongGenresUrl = (params?: ListSongGenresParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/songs/genres?${stringifiedParams}` : `/api/v1/songs/genres`
+}
+
+export const listSongGenres = async (params?: ListSongGenresParams, options?: RequestInit): Promise<listSongGenresResponse> => {
+
+  const res = await fetch(getListSongGenresUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listSongGenresResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listSongGenresResponse
 }
 
 

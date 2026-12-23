@@ -2,6 +2,8 @@ import { useLocale } from '../../localization/locale-provider';
 
 const en = {
   editor: 'Chord editor', arrangement: 'Arrangement', details: 'Song details', preview: 'Live preview',
+  genresHint: 'Optional. Separate genres with commas, for example Folk, Rock.',
+  genresInvalid: 'Enter up to 10 genres of 50 characters each, using printable characters.',
   previewEmpty: 'Add lyrics or chords to see the arrangement here.',
   source: 'ChordPro source', sourceHint: 'Place the cursor before a lyric and insert a chord, or type a chord in brackets.',
   tools: 'Arrangement tools', customChord: 'Custom chord', insert: 'Insert chord',
@@ -24,6 +26,8 @@ const en = {
 
 const latin: typeof en = {
   editor: 'Editor akorda', arrangement: 'Aranžman', details: 'Podaci o pjesmi', preview: 'Pregled uživo',
+  genresHint: 'Neobavezno. Odvoji žanrove zarezima, npr. Folk, Rock.',
+  genresInvalid: 'Upiši do 10 žanrova s najviše 50 vidljivih znakova po žanru.',
   previewEmpty: 'Dodaj tekst ili akorde da ovdje vidiš aranžman.',
   source: 'ChordPro zapis', sourceHint: 'Postavi kursor ispred teksta i umetni akord ili upiši akord u uglastim zagradama.',
   tools: 'Alati za aranžman', customChord: 'Vlastiti akord', insert: 'Umetni akord',
@@ -46,6 +50,8 @@ const latin: typeof en = {
 
 const cyrillic: typeof en = {
   editor: 'Едитор акорда', arrangement: 'Аранжман', details: 'Подаци о пјесми', preview: 'Преглед уживо',
+  genresHint: 'Необавезно. Одвоји жанрове зарезима, нпр. Фолк, Рок.',
+  genresInvalid: 'Упиши до 10 жанрова са највише 50 видљивих знакова по жанру.',
   previewEmpty: 'Додај текст или акорде да овдје видиш аранжман.',
   source: 'ChordPro запис', sourceHint: 'Постави курсор испред текста и уметни акорд или упиши акорд у угластим заградама.',
   tools: 'Алати за аранжман', customChord: 'Властити акорд', insert: 'Уметни акорд',

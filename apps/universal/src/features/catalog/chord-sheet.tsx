@@ -19,13 +19,9 @@ export function ChordSheet({ sections, semitones = 0, performing = false }: {
             <View key={lineIndex} nativeID={performing ? `score-${sectionIndex}-${lineIndex}` : undefined} className="flex-row flex-wrap">
               {line.map(({ chord, lyric }, segmentIndex) => (
                 <View key={segmentIndex} className="max-w-full">
-                  <View className="min-h-[1.3125rem]">
-                    {chord && (
-                      <Text className="font-mono text-reading font-semibold text-accent web:break-words">
-                        {transposeChord(chord, semitones, semitones < 0)}
-                      </Text>
-                    )}
-                  </View>
+                  <Text aria-hidden={chord ? undefined : true} className="font-mono text-reading font-semibold text-accent web:break-words">
+                    {chord ? transposeChord(chord, semitones, semitones < 0) : '\u00a0'}
+                  </Text>
                   <Text className="font-mono text-reading text-ink web:whitespace-pre-wrap web:break-words">{lyric}</Text>
                 </View>
               ))}

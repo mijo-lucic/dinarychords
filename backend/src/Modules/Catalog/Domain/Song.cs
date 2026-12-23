@@ -7,4 +7,5 @@ public sealed class Song(Guid id, Guid artistId, string title, string slug, bool
     public string Title { get; private set; } = title;
     public string Slug { get; private set; } = slug;
     public bool IsPublished { get; private set; } = isPublished;
+    public string[] Genres { get; init; } = [];
 }

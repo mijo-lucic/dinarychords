@@ -161,10 +161,13 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
         Assert.True((await users.AddToRoleAsync(musician, AccountPolicies.Musician)).Succeeded);
 
         var input = new NewSongSubmission(Guid.NewGuid(), "Vrtni sastav", "Jantarna svjetlost", "Am",
-            "{dc_bpm: 80}\n{dc_meter: 6/8}\n{start_of_verse}\n{dc_bars: 4}\n[Am]Svjetlost u vrtu", true);
+            "{dc_bpm: 80}\n{dc_meter: 6/8}\n{start_of_verse}\n{dc_bars: 4}\n[Am]Svjetlost u vrtu", true,
+            [" Folk ", "Alternativni rok", "folk"]);
         const string path = SubmissionEndpoints.Path;
         using var invalid = await http.PostAsJsonAsync(path, input with { RightsAttested = false, ChordPro = "[Am" });
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using var invalidGenres = await http.PostAsJsonAsync(path, input with { Genres = [new string('x', 51)] });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidGenres.StatusCode);
         using var forged = await SendAsync(http, HttpMethod.Post, path, bearer: "invalid", body: input);
         Assert.Equal(HttpStatusCode.Unauthorized, forged.StatusCode);
         using var submitted = await http.PostAsJsonAsync(path, input);
@@ -173,7 +176,7 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
         Assert.Equal(new SubmissionReceipt(input.Id, SubmissionStatus.Pending, null), await ReadReceiptAsync(submitted));
         using var retry = await http.PostAsJsonAsync(path, input);
         Assert.Equal(HttpStatusCode.OK, retry.StatusCode);
-        using var conflicting = await http.PostAsJsonAsync(path, input with { ChordPro = "[C]Druga verzija" });
+        using var conflicting = await http.PostAsJsonAsync(path, input with { Genres = ["Pop"] });
         Assert.Equal(HttpStatusCode.Conflict, conflicting.StatusCode);
         using var anonymousQueue = await http.GetAsync(path);
         Assert.Equal(HttpStatusCode.Unauthorized, anonymousQueue.StatusCode);
@@ -208,6 +211,8 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
         using var pending = await SendAsync(http, HttpMethod.Get, path, bearer: admin);
         var page = await ReadSubmissionPageAsync(pending);
         Assert.Contains(page.Items, item => item.Id == input.Id && item.IsGuest && item.ChordPro == input.ChordPro);
+        string[] genres = ["Folk", "Alternativni rok"];
+        Assert.Equal(genres, Assert.Single(page.Items, item => item.Id == input.Id).Genres);
         Assert.Contains(page.Items, item => item.Title == "Jutarnji vrt" && !item.IsGuest);
 
         var searchUrl = $"/api/v1/search?q={Uri.EscapeDataString(input.Title)}";
@@ -223,7 +228,12 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
         using var repeatedReview = await SendAsync(http, HttpMethod.Put, review, bearer: admin, body: new SubmissionReview("publish", true));
         Assert.Equal(published, await ReadReceiptAsync(repeatedReview));
         var songs = await http.GetFromJsonAsync<SongPage>("/api/v1/songs");
-        Assert.Contains(songs!.Items, song => song.Id == published.SongId);
+        var publicSong = Assert.Single(songs!.Items, song => song.Id == published.SongId);
+        Assert.Equal(genres, publicSong.Genres);
+        var detail = await http.GetFromJsonAsync<SongSummary>($"/api/v1/songs/{publicSong.Id}");
+        Assert.Equal(genres, detail!.Genres);
+        var chords = await http.GetFromJsonAsync<PublicSongChords>($"/api/v1/songs/by-slug/{publicSong.ArtistSlug}/{publicSong.SongSlug}/chords");
+        Assert.Equal(genres, chords!.Genres);
         var arrangements = await http.GetFromJsonAsync<PublicArrangement[]>($"/api/v1/songs/{published.SongId}/arrangements");
         Assert.Equal(input.ChordPro, Assert.Single(arrangements!).ChordPro);
         var results = await http.GetFromJsonAsync<SearchPage>(searchUrl);
@@ -283,7 +293,7 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
         const string drafts = SubmissionEndpoints.Path + "/mine/drafts";
         var draftUrl = $"{drafts}/{Guid.NewGuid()}";
         var submitUrl = draftUrl + "/submit";
-        var initial = new SongDraftUpdate(0, "Baštenski sastav", "", "", "Refren u nastajanju");
+        var initial = new SongDraftUpdate(0, "Baštenski sastav", "", "", "Refren u nastajanju", ["Folk", "Rok"]);
         using var anonymous = await http.GetAsync(drafts);
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
         using var noCsrf = await SendAsync(http, HttpMethod.Put, draftUrl, cookie, body: initial);
@@ -295,7 +305,9 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
         Assert.Equal(1, first.Version);
         using var savedAgain = await SendAsync(http, HttpMethod.Put, draftUrl, cookies, csrfToken, body: initial);
         var replay = (await savedAgain.Content.ReadFromJsonAsync<SongDraftDetails>())!;
-        Assert.Equal(first with { UpdatedAt = replay.UpdatedAt }, replay);
+        Assert.Equal(initial.Genres, first.Genres);
+        Assert.Equal(first.Genres, replay.Genres);
+        Assert.Equal(first with { UpdatedAt = replay.UpdatedAt, Genres = replay.Genres }, replay);
         Assert.InRange((first.UpdatedAt - replay.UpdatedAt).Duration(), TimeSpan.Zero, TimeSpan.FromMicroseconds(1));
 
         using var foreignList = await SendAsync(http, HttpMethod.Get, drafts, bearer: reviewerToken);
@@ -309,7 +321,9 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
         using var mine = await SendAsync(http, HttpMethod.Get, drafts, cookie);
         Assert.Equal(first.Id, Assert.Single((await mine.Content.ReadFromJsonAsync<SongDraftPage>())!.Items).Id);
         using var resumed = await SendAsync(http, HttpMethod.Get, draftUrl, cookie);
-        Assert.Equal(replay, await resumed.Content.ReadFromJsonAsync<SongDraftDetails>());
+        var resumedDraft = (await resumed.Content.ReadFromJsonAsync<SongDraftDetails>())!;
+        Assert.Equal(replay.Genres, resumedDraft.Genres);
+        Assert.Equal(replay with { Genres = resumedDraft.Genres }, resumedDraft);
         using var invalidSubmission = await SendAsync(http, HttpMethod.Post, submitUrl, cookies, csrfToken,
             body: new SongDraftSubmission(initial with { Version = first.Version }, false));
         Assert.Equal(HttpStatusCode.BadRequest, invalidSubmission.StatusCode);
@@ -319,6 +333,7 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
         edited.EnsureSuccessStatusCode();
         var current = (await edited.Content.ReadFromJsonAsync<SongDraftDetails>())!;
         Assert.Equal(2, current.Version);
+        Assert.Equal(initial.Genres, current.Genres);
         using var stale = await SendAsync(http, HttpMethod.Post, submitUrl, cookies, csrfToken,
             body: new SongDraftSubmission(complete, true));
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
@@ -347,6 +362,7 @@ public sealed class IdentityTests(PostgreSqlFixture postgres) : IClassFixture<Po
         var queued = Assert.Single((await ReadSubmissionPageAsync(queue)).Items);
         Assert.Equal(receipt.Id, queued.Id);
         Assert.Equal(submission.Draft.ChordPro, queued.ChordPro);
+        Assert.Equal(initial.Genres, queued.Genres);
         using var history = await SendAsync(http, HttpMethod.Get, SubmissionEndpoints.Path + "/mine", cookie);
         Assert.Equal(receipt.Id, Assert.Single((await ReadSubmissionPageAsync(history)).Items).Id);
         var catalog = await http.GetFromJsonAsync<SongPage>("/api/v1/songs");
